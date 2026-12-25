@@ -96,7 +96,7 @@ private fun Bubble(app: MollyApp, m: Row, job: Row?, link: LinkState, paused: Bo
         Quiet(jobText(job, link))
         Row {
             if (job["status"] in OPEN_JOB) TextButton({ app.assistant.cancelJob(job) }) { Text("Cancel") }
-            if (job["status"] == "waiting" && !paused && app.llm.ready) TextButton({ app.assistant.answerHere(job) }) { Text("Answer on phone") }
+            if (job["status"] == "waiting" && !paused && app.llm.ready && !app.assistant.needsWindows(m.text("id"))) TextButton({ app.assistant.answerHere(job) }) { Text("Answer on phone") }
             if (job["status"] == "failed" && !paused) TextButton({ app.assistant.sendAgain(job) }) { Text("Send again") }
         }
     }

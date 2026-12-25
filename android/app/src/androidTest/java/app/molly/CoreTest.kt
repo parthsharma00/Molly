@@ -46,6 +46,49 @@ class CoreTest {
         assertEquals(4, store.activities().size)
     }
 
+    @Test fun aCorrectionChangesTheSameRecord() {
+        act("add_task", "title" to "Lab report", "when" to "tomorrow at 5pm")
+        val task = store.tasks().single()
+        val changed = act("update_task", "title" to task.text("id"), "when" to "friday", "new_title" to "Physics lab report")
+        assertTrue(changed.message, changed.ok)
+        assertEquals(task["id"], changed.entity!!.id)
+        val now = store.tasks().single()
+        assertEquals("Physics lab report", now["title"])
+        assertEquals(17, local(now.text("due")).hour)  // a new day keeps the old time
+        assertEquals(java.time.DayOfWeek.FRIDAY, local(now.text("due")).dayOfWeek)
+        assertTrue(act("task_status", "title" to "physics").message.endsWith("is still open."))
+
+        act("set_reminder", "text" to "Call mum", "when" to "tomorrow at 9am")
+        assertTrue(act("update_reminder", "text" to "mum", "when" to "in 3 days").ok)
+        val reminder = store.reminders().single()
+        assertEquals(9, local(reminder.text("due_at")).hour)
+        assertEquals(java.time.LocalDate.now().plusDays(3), local(reminder.text("due_at")).toLocalDate())
+    }
+
+    /** The same conversations as the unit test, with the regular expressions this device really has. */
+    @Test fun conversationsAreUnderstoodOnThisDevice() {
+        val cases = JSONObject(InstrumentationRegistry.getInstrumentation().context.assets.open("conversation-cases.json").bufferedReader().readText())
+        val now = java.time.LocalDateTime.parse(cases.getString("now"))
+        for (conversation in cases.getJSONArray("conversations").objects()) {
+            var saved: String? = null
+            for (turn in conversation.getJSONArray("turns").objects()) {
+                val text = turn.getString("text")
+                val state = ConversationState.load(saved)
+                val u = understand(text, state, conversation.getBoolean("paired"), now)
+                settle(state, u, text, turn.getJSONArray("calls").objects().map { c ->
+                    Call(c.getString("name"), emptyMap(), c.getBoolean("ok"), "done",
+                        c.optJSONObject("entity")?.let { Entity(it.getString("kind"), it.getString("id"), it.getString("title")) })
+                })
+                saved = state.dump()
+                val e = turn.getJSONObject("expect")
+                assertEquals(text, listOf(e.getString("kind"), e.getString("text"), e.stringOrNull("tool"), e.stringOrNull("reply"), e.stringOrNull("topic")),
+                    listOf(u.kind, u.text, u.route?.tool, u.route?.reply, state.topic))
+            }
+        }
+        for (case in cases.getJSONArray("claims").let { a -> List(a.length()) { a.getJSONArray(it) } })
+            assertEquals(case.getString(0), case.getBoolean(2), claimsAction(case.getString(0), case.getJSONArray(1).let { d -> List(d.length()) { d.getString(it) }.toSet() }))
+    }
+
     @Test fun neverGuessesBetweenTasks() {
         act("add_task", "title" to "Email Sam"); act("add_task", "title" to "Email Priya")
         val result = act("delete_task", "title" to "email")

@@ -3,8 +3,10 @@ import json
 import logging
 from datetime import datetime, timedelta
 
+import numpy as np
 import pytest
 
+from molly import reference
 from molly.assistant import Assistant
 from molly.config import Config
 from molly.control import StopControl
@@ -13,6 +15,7 @@ from molly.habits import Habits
 from molly.store import Store
 from molly.sync import export_changes
 from molly.whatsapp import Transcript, WhatsApp
+from molly.voice import clone
 
 from test_whatsapp import make_zip
 
@@ -201,3 +204,53 @@ def test_no_message_ever_reaches_the_profile_guidance_logs_or_activity(app, tmp_
     seen += app.persona.guidance("hi") + caplog.text + repr(said) + json.dumps(export_changes(app.store))
     for secret in ("zirconium", "marmalade", "okonkwo", "psoriasis", "bartholomew", "vivocity", "7731", "hush", "quillfeather", "samwise", "persimmon", "kumquat"):
         assert secret not in seen.lower(), secret
+
+
+# The voice reference
+def speech(seconds, rate=16_000, level=0.3, noise=0.0005):
+    """Bursts of tone with pauses between them, standing in for someone talking."""
+    t = np.arange(int(seconds * rate)) / rate
+    sound = level * np.sin(2 * np.pi * 180 * t) * (t % 1 < 0.7)
+    return (sound + np.random.default_rng(1).normal(0, noise, len(t))).astype(np.float32)
+
+
+def test_the_best_clips_are_clean_and_the_right_length():
+    good = reference.judge(speech(12))
+    assert good["score"] == 100 and not good["problems"]
+    for worse in (speech(6), speech(40), speech(12, level=0.01), np.clip(speech(12) * 9, -1, 1), speech(12, noise=0.05)):
+        assert 0 <= reference.judge(worse)["score"] < 100 and reference.judge(worse)["problems"]
+    assert reference.judge(speech(2))["score"] == reference.judge(np.zeros(16_000 * 10))["score"] == 0
+
+
+def test_one_trimmed_clip_becomes_the_reference_only_with_permission(app, tmp_path, monkeypatch):
+    monkeypatch.setenv("MOLLY_DATA", str(tmp_path))
+    add(app, tmp_path, NOTE_CHAT, NOTES)
+    monkeypatch.setattr(reference, "read_file", lambda path, rate, limit: speech(12, rate)[:int(limit * rate)])
+    p, run = app.persona, lambda: reference.judge_all(app.persona, app.folder, app.control.token(), lambda *a: None)
+    [note] = p.notes()
+    with pytest.raises(NotPermitted):
+        run()
+    with pytest.raises(NotPermitted):
+        reference.use(p, app.folder, note["id"], 1, 9, "hello")
+    p.permit(True)
+    run()
+    assert [c["id"] for c in reference.candidates(p)] == [note["id"]] and not reference.unjudged(p)
+    for start, end, words, id in ((0, 2, "x", note["id"]), (0, 9, " ", note["id"]), (0, 9, "x", p.notes(False)[0]["id"])):
+        with pytest.raises(clone.RecordingError):
+            reference.use(p, app.folder, id, start, end, words)
+    reference.use(p, app.folder, note["id"], 1, 9, "Her exact words")
+    saved = clone.saved_voice()
+    assert saved["text"] == "Her exact words" and saved["source"] == "Molly's voice note from 25 Dec 2026" and reference.in_use()
+    assert abs((clone.voice_dir() / "reference.wav").stat().st_size - 8 * 24_000 * 2) < 100
+    p.permit(False)
+    assert reference.candidates(p) == []
+
+
+def test_instagram_mp4_audio_can_be_read(tmp_path):
+    """The sample export's voice note is real audio in an .mp4, as Instagram stores it."""
+    import zipfile
+    from pathlib import Path
+    with zipfile.ZipFile(Path(__file__).parent.parent / "samples" / "Instagram export (JSON).zip") as z:
+        name = next(n for n in z.namelist() if n.endswith(".mp4"))
+        (tmp_path / "a.mp4").write_bytes(z.read(name))
+    assert reference.judge(reference.read_file(str(tmp_path / "a.mp4"), 16_000, 120))["seconds"] > 1

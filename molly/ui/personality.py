@@ -1,4 +1,4 @@
-"""The Personality page: who the real Molly is, her permission, and the style learned from her messages."""
+"""The Personality page: who the real Molly is, her permission, the style learned from her messages, and her voice."""
 from __future__ import annotations
 
 import threading
@@ -6,10 +6,14 @@ from typing import Any
 
 import numpy as np
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLineEdit, QMessageBox, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLineEdit, QMessageBox,
+    QPlainTextEdit, QVBoxLayout, QWidget)
 
+from .. import reference
 from ..assistant import Assistant
 from ..persona import FIELDS, MAX_WORDS, MODES, NotPermitted, TooLittle
+from ..voice import clone
 from ..voice.audio import read_file
 from ..voice.tts import Speaker
 from ..whatsapp import NOTE_LIMIT_S, SOURCES, WhatsApp, log_failure
@@ -32,8 +36,59 @@ def learn(app: WhatsApp, persona) -> bool:
     return app.run(work)
 
 
+class ClipDialog(QDialog):
+    """Trim one voice note and correct its words, before it becomes the voice reference."""
+
+    def __init__(self, page: "PersonalityPage", note: dict[str, Any]):
+        super().__init__(page)
+        self.page, self.note = page, note
+        self.setWindowTitle("Use this voice note")
+        self.setMinimumWidth(520)
+        seconds = note["clip"]["seconds"]
+        self.start, self.end = QDoubleSpinBox(), QDoubleSpinBox()
+        for box, value in ((self.start, 0), (self.end, min(seconds, 15))):
+            box.setRange(0, seconds)
+            box.setDecimals(1)
+            box.setSingleStep(0.2)
+            box.setSuffix(" s")
+            box.setValue(value)
+        self.words = QPlainTextEdit(note["transcript"])
+        self.words.setAccessibleName("Exact words in this part")
+        self.problem = label("", "overdue", wrap=True)
+        self.problem.hide()
+        form = QFormLayout()
+        form.addRow("Start", self.start)
+        form.addRow("End", self.end)
+        form.addRow("Words", self.words)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
+        buttons.addButton("Use this clip", QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.accepted.connect(self._save)
+        buttons.rejected.connect(self.reject)
+        box = QVBoxLayout(self)
+        box.addWidget(label("The clip must contain only her voice: no one else, no music and no TV. 8 to 20 seconds works best. Write exactly "
+                            "what she says between the start and the end, because the words affect how the voice sounds.", wrap=True))
+        box.addLayout(form)
+        box.addWidget(button("Play this part", lambda: page._play(note, self.start.value(), self.end.value())))
+        box.addWidget(self.problem)
+        box.addWidget(buttons)
+
+    def _save(self) -> None:
+        try:
+            reference.use(self.page.persona, self.page.app.folder, self.note["id"], self.start.value(), self.end.value(), self.words.toPlainText())
+        except (clone.RecordingError, NotPermitted) as exc:
+            self.problem.setText(str(exc))
+            self.problem.show()
+            return
+        self.page.speaker.clone.close()  # it loaded the previous recording
+        self.accept()
+
+    def done(self, result: int) -> None:
+        self.page.speaker.cancel()
+        super().done(result)
+
+
 class PersonalityPage(WorkPage):
-    VIEWS = ("Who is Molly", "Voice notes", "Style")
+    VIEWS = ("Who is Molly", "Voice notes", "Style", "Voice")
 
     def __init__(self, assistant: Assistant, app: WhatsApp, speaker: Speaker):
         super().__init__(assistant, app)
@@ -76,7 +131,7 @@ class PersonalityPage(WorkPage):
         QTimer.singleShot(0, lambda: self.list.verticalScrollBar().setValue(place))
 
     def _views(self) -> tuple:
-        return self._people, self._voice_notes, self._style
+        return self._people, self._voice_notes, self._style, self._voice
 
     def _text(self, text: str, style: str = "dim") -> None:
         self.list.add(label(text, style, wrap=True))
@@ -124,7 +179,60 @@ class PersonalityPage(WorkPage):
 
     def _permit(self, on: bool) -> None:
         self.persona.permit(on)
-        self._say("" if on else "Her style is no longer used. What was learned stays until you delete it under Style.")
+        config = self.assistant.config
+        if not on and reference.in_use() and config.voice == "custom":
+            config.voice = config.fallback_voice
+            config.save()
+            self.speaker.clone.close()
+        self._say("" if on else "Her style and voice are no longer used. What was learned stays until you delete it under Style and Voice.")
+        self._later()
+
+    # The voice reference
+    def _voice(self) -> None:
+        if reference.in_use():  # can always be deleted, even after permission is withdrawn
+            self.list.add(Row(f"Voice reference: {clone.saved_voice()['source']}", [
+                ("To hear it, choose Custom voice in Settings > Voice.", "dim")], [button("Delete this voice", self._delete_voice)]))
+        if not self._allowed():
+            return
+        self._text("Choose one voice note to copy her voice from. It must contain only her voice, and recordings are never joined. The best "
+                   "are 8 to 20 seconds, clear and quiet in the background. Listen first, because Molly can't tell who is speaking.")
+        new = len(reference.unjudged(self.persona))
+        if new and not self.app.busy:
+            self._bar(button(f"Check her voice notes ({new})", self._judge, "primary"))
+        rows = reference.candidates(self.persona)
+        for r in rows[:100]:
+            seconds = r["clip"]["seconds"]
+            quality = f"{seconds:.0f} seconds. {', '.join(r['clip']['problems']).capitalize() or 'Clear, with a good level'}"
+            self.list.add(Row(r["transcript"] or "Not transcribed yet", [(_who(r), "dim"), (quality, "dim")], [
+                button("Play", lambda r=r: self._play(r), "quiet"), button("Use…", lambda r=r: self._use(r)),
+                button("Not her", lambda id=r["id"]: self._decide(id, "other"), "quiet")]))
+        if self._decided:
+            self._bar(button("Undo last choice", lambda: self._decide(self._decided, ""), "quiet"))
+        if not rows and not new:
+            self._text("No voice notes that are certainly hers are long and clear enough.")
+
+    def _judge(self) -> None:
+        self._begin(self.app.run(lambda token: reference.judge_all(self.persona, self.app.folder, token, self.app.progress)))
+
+    def _use(self, note: dict[str, Any]) -> None:
+        saved = clone.saved_voice()
+        if saved and QMessageBox.question(self, "Replace the voice", f"Molly already has a voice reference ({saved['source']}). Replace it?") \
+                != QMessageBox.StandardButton.Yes:
+            return
+        if ClipDialog(self, note).exec():
+            self._say("Saved as the voice reference. Choose Custom voice in Settings > Voice to use it.")
+        self._later()
+
+    def _delete_voice(self) -> None:
+        if QMessageBox.question(self, "Delete this voice", "Delete Molly's copy of this clip? The voice note itself stays in Chats.") \
+                != QMessageBox.StandardButton.Yes:
+            return
+        self.speaker.clone.close()
+        clone.remove_voice()
+        config = self.assistant.config
+        if config.voice == "custom":
+            config.voice = config.fallback_voice
+            config.save()
         self._later()
 
     # Voice notes to decide about

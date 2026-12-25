@@ -90,7 +90,7 @@ The page shows progress, missing attachments, transcripts, and messages that sou
 - **Chats stay on this laptop.** They never sync to the phone and are never given to the language model. If you ask from the phone, it only hears how many matches there are.
 - **Exports have limits.** WhatsApp caps how much one export holds, and leaves out media that was deleted from the phone.
 
-To try it, import the two made-up exports in `samples/`, which overlap on purpose.
+To try it, import the made-up exports in `samples/`. The two WhatsApp ones overlap on purpose, and so do the two Instagram ones.
 
 ## Personality
 
@@ -99,6 +99,8 @@ Molly can write the way the person she is named after writes, if that person has
 1. Import chats with her, then open **Personality**. Confirm that she has agreed, and pick which person she is in each chat.
 2. Under **Voice notes**, decide about recordings whose sender is uncertain. Undecided ones are never used.
 3. Under **Style**, press **Learn her style**. Edit any line, tick the expressions Molly may use, and read exactly what the language model is told. Casual chat, work and motivation each have their own version.
+
+4. Under **Voice**, pick one clear voice note, trim it and correct its words. It becomes the recording for the [custom voice](#custom-voice). It must contain only her voice.
 
 Molly counts habits, such as message length and punctuation, and keeps the numbers rather than the messages. She stays an AI assistant, never claims to be that person, and never mentions the chats. Learning again keeps your changes.
 
@@ -164,7 +166,7 @@ Alt held → faster-whisper ──────┤
 | `molly/link.py` | The phone server: pairing, encryption, syncing |
 | `molly/whatsapp.py`, `molly/ui/connect.py` | Chat imports, and the Chats and Phone pages |
 | `molly/exports.py`, `molly/instagram.py` | Open exports as streams, and read Instagram's HTML and JSON |
-| `molly/persona.py`, `molly/habits.py`, `molly/ui/personality.py` | The learned writing style, its permission, and its page |
+| `molly/persona.py`, `molly/habits.py`, `molly/reference.py`, `molly/ui/personality.py` | The learned writing style, its permission, and its page |
 | `android/` | The phone app, in Kotlin and Jetpack Compose |
 | `shared/` | The [sync format](docs/SYNC.md) and test cases both apps must pass |
 | `molly/voice/` | Push to talk, microphone, speech recognition, spoken replies |

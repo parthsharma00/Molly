@@ -181,7 +181,42 @@ def test_personality_page_from_permission_to_deletion(window, app, tmp_path, mon
     settle(window, app)
     assert window.chats_page.learned.isVisibleTo(window.chats_page) and persona.profile
     window.go("Personality")
+    page.show_view(3)
+    assert "only her voice" in words(page)
     page._delete()
     app.processEvents()
     assert persona.profile is None
+    window.hide()
+
+
+def test_choosing_a_voice_clip(window, app, tmp_path, monkeypatch):
+    from molly import reference
+    from molly.ui.personality import ClipDialog
+    from molly.voice import clone
+    from test_persona import NOTE_CHAT, NOTES, speech
+    with zipfile.ZipFile(tmp_path / "w.zip", "w") as z:
+        z.writestr("WhatsApp Chat with Mei.txt", NOTE_CHAT)
+        for name, data in NOTES.items():
+            z.writestr(name, data)
+    monkeypatch.setattr(reference, "read_file", lambda path, rate, limit: speech(12, rate)[:int(limit * rate)])
+    window.whatsapp.import_export(tmp_path / "w.zip", window.assistant.control.token())
+    page, persona = window.personality, window.assistant.persona
+    persona.choose(persona.chats()[0]["id"], "Mei"), persona.permit(True)
+    window.show(), window.go("Personality")
+    page.show_view(3)
+    page._judge()
+    settle(window, app)
+    assert "12 seconds. Clear" in words(page)
+    dialog = ClipDialog(page, reference.candidates(persona)[0])
+    dialog._save()
+    assert "Write down" in dialog.problem.text() and clone.saved_voice() is None
+    dialog.words.setPlainText("What she says"), dialog.start.setValue(2)
+    dialog._save()
+    assert clone.saved_voice()["text"] == "What she says"
+    window.config.voice = "custom"
+    page._permit(False)
+    assert window.config.voice == window.config.fallback_voice and "Voice reference" in words(page)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    page._delete_voice()
+    assert clone.saved_voice() is None
     window.hide()

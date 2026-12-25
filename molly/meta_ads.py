@@ -593,7 +593,7 @@ class Ads:
             raise ToolError("Changing ad spending is turned off, so nothing was changed. You can turn on “Let Molly ask to change ad spending” on the Business page.")
         return self.token
 
-    def _target(self, token: str, name: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    def _target(self, token: str, name: str, budget: bool = False) -> tuple[dict[str, Any], list[dict[str, Any]]]:
         """The one campaign or ad set called name, as it is right now, and all of them."""
         account, rows = f"act_{self.config.meta_account}", []
         for kind, edge, more in (("campaign", "campaigns", ""), ("ad set", "adsets", ",campaign{id,name}")):
@@ -604,6 +604,9 @@ class Ads:
         some = rows
         if said and not any(r["name"].lower() == wanted.lower() for r in rows):
             wanted, some = (wanted[:said.start()] + wanted[said.end():]).strip(), [r for r in rows if r["kind"] == kinds[(said[1] or said[2]).lower()]]
+        if budget:  # a campaign and its ad set often share a name, but only one of them has the budget
+            own = {r["name"].lower() for r in some if int(r.get("daily_budget") or 0)}
+            some = [r for r in some if int(r.get("daily_budget") or 0) or r["name"].lower() not in own]
         names = [r["name"].lower() for r in some]
         for r in some:
             r["key"] = r["name"] if names.count(r["name"].lower()) == 1 else f"{r['name']} ({r['kind']} {r['id']})"
@@ -612,7 +615,7 @@ class Ads:
     def _plan(self, tool: str, name: str, amount: str = "") -> tuple[str, str, dict[str, Any]]:
         """(target id, exactly what would change, what to send). The text is what the user approves, so any difference in it later stops the change."""
         token = self._may_change()
-        target, rows = self._target(token, name)
+        target, rows = self._target(token, name, tool == "set_ad_budget")
         currency = self._account(token, self.config.meta_account)["currency"]
         per = offset(currency)
         show = lambda units: f"{currency} {units / per:,.{0 if per == 1 else 2}f}"  # noqa: E731

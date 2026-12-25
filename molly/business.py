@@ -71,7 +71,12 @@ class MetaAds(Integration):
         return Status(State.UNAVAILABLE, self.checks.state("meta_ads")["problem"] or "I'm still reading the first figures.")
 
     def about(self, text: str) -> bool:
-        return bool(_ADS.search(text))
+        return bool(_ADS.search(text)) or (bool(re.search(r"\b(?:budget|pause|resume|spend\w*)\b", text, re.I)) and self._names_one(text))
+
+    def _names_one(self, text: str) -> bool:
+        """True if text has the name of one of the user's campaigns or ad sets."""
+        names = {str(r.get(k) or "").lower() for r in self.ads.data.get("rows") or [] for k in ("campaign", "adset")} - {"set", "ads", "new", "the", "budget", "pause", "campaign", "ad set"}
+        return any(len(n) > 2 and re.search(rf"\b{re.escape(n)}\b", text.lower()) for n in names)
 
     def match(self, text: str, named: bool) -> Route | None:
         if self.status().state is not State.AVAILABLE:
@@ -80,12 +85,14 @@ class MetaAds(Integration):
         if _COMPARE.fullmatch(t):
             return Route("ads_report", {"period": t}) if named or self.business.compares == self.id or \
                 self.business.spreadsheet.status().state is not State.AVAILABLE else None
-        if not named and not _ADS.search(t) and not re.search(r"\b(?:campaign|ad ?set)\b", t, re.I) and not (_REVIEW.search(t) and re.search(r"\b(?:my|our)\b.*\bads?\b", t, re.I)):
+        change = _BUDGET.fullmatch(t) or re.fullmatch(r"(?:pause|resume|unpause|restart) (?P<name>.+)", t, re.I)
+        ours = named or (change and self._names_one(change["name"]))
+        if not ours and not _ADS.search(t) and not re.search(r"\b(?:campaign|ad ?set)\b", t, re.I) and not (_REVIEW.search(t) and re.search(r"\b(?:my|our)\b.*\bads?\b", t, re.I)):
             return None
         if m := _BUDGET.fullmatch(t):
             down = m["verb"].lower() in ("lower", "reduce", "decrease", "cut")
             return Route("set_ad_budget", {"name": m["name"], "amount": (("-" if down else "+") if m["how"].lower() == "by" else "") + m["amount"]})
-        if m := _SWITCH.fullmatch(t):
+        if m := _SWITCH.fullmatch(t) or (ours and change):
             return Route("pause_ads" if m["verb"].lower() == "pause" else "resume_ads", {"name": m["name"]})
         if _MORE.search(t) or len(t.split()) > 16:
             return None

@@ -534,3 +534,11 @@ def test_the_page_from_connecting_to_disconnecting(qt, molly, meta, book, monkey
     page.hide()
     page.deleteLater()
     qt.processEvents()
+
+
+def test_a_budget_is_an_ad_budget_when_it_names_a_campaign(ads):
+    def understood(text):
+        return understand(text, ConversationState(), ads.services)
+    assert understood("set the budget for Launch to 30").route.tool == "set_ad_budget"
+    assert understood("can we give Launch a bit more budget").topic == "meta_ads"
+    assert understood("set the budget for my trip to 500").route is None and understood("pause the music").route is None

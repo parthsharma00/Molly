@@ -21,6 +21,8 @@ val APPS = listOf(
     App("myportal", "MyPortal", "my[\\s-]?portal\\b|(?:sutd|school|student) portal\\b", listOf("myportal")),
     App("meta_ads", "Meta Ads", "(?:meta|metta|metro|facebook|fb|instagram)[\\s-]?(?:ads?|adds|ad account|ads manager)\\b", listOf("meta ads")),
     App("whatsapp", "WhatsApp", "(?:what'?s|wats|wat's)[\\s-]?app\\b", listOf("whatsapp")),
+    App("spreadsheet", "Spreadsheet", "(?:my|our|the) (?:business |sales |orders? |finance )?spread[\\s-]?sheet\\b"),
+    App("website", "Website", "(?:my|our) (?:business |online )?(?:website|web ?shop|online (?:store|shop))\\b"),
     App("telegram", "Telegram", "tele[\\s-]?gram\\b", listOf("telegram")),
     App("calendar", "Google Calendar", "(?:google )?calend[ae]r\\b"),
     App("email", "Email", "(?:school |my )?(?:e[\\s-]?mails?|inbox|outlook|gmail)\\b"),

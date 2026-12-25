@@ -60,17 +60,14 @@ data class Understood(var kind: String, val text: String, val app: String? = nul
 /** One tool call as it really went. */
 data class Call(val name: String, val args: Map<String, String?>, val ok: Boolean, val message: String, val entity: Entity? = null)
 
+// School and business services are connected on Windows, which holds their sign-ins and data.
+private val ON_WINDOWS = setOf("edimension", "myportal", "email", "calendar", "meta_ads", "spreadsheet", "website")
 // The other services, as molly/integrations.py describes them. None can do anything on the phone.
 private val PLANNED = mapOf(
-    "edimension" to "check eDimension for assignments and announcements",
-    "myportal" to "check MyPortal for notices and schedules",
-    "email" to "read your email",
-    "calendar" to "read or change your calendar",
-    "meta_ads" to "report on your ads",
     "telegram" to "read or send Telegram messages",
 )
 private const val WHATSAPP = "Imported WhatsApp chats stay on your Windows computer. Search them on its Chats page. I can't see live messages or send any."
-private const val NO_CLAUDE = "runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings."
+private const val NEEDS_WINDOWS = "runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings."
 
 private fun explain(app: String, again: String): String {
     if (app == "whatsapp") return WHATSAPP
@@ -80,8 +77,8 @@ private fun explain(app: String, again: String): String {
     return "My $label connection hasn't been built yet, so I can't $can."
 }
 
-private fun claudeNeedsWindows(again: String) =
-    if (again.isNotEmpty()) "${if (again == "correction") "Got it" else "Yes"}, Claude Code. It $NO_CLAUDE" else "Claude Code $NO_CLAUDE"
+private fun needsWindows(label: String, again: String) =
+    if (again.isNotEmpty()) "${if (again == "correction") "Got it" else "Yes"}, $label. It $NEEDS_WINDOWS" else "$label $NEEDS_WINDOWS"
 
 private val I = setOf(RegexOption.IGNORE_CASE)
 private fun rx(pattern: String) = Regex(pattern, I)
@@ -138,6 +135,9 @@ private val START_WORK = rx("(?:ask|tell|get|have|use|let) $CC (?:to )?.+" +
 private val CONNECT = rx("(?:please )?(?:connect|turn on|enable|link|set up)(?: to)?(?: my| the)? $CC(?: (?:sessions?|history|integration|connection))?")
 private val DISCONNECT = rx("(?:please )?(?:disconnect|turn off|disable|unlink)(?: from)?(?: my| the)? $CC(?: (?:sessions?|history|integration|connection))?")
 private val WHICH = rx("^(?:which|how many|what) (?!is an? |are )")
+// Questions only Windows can answer in full. Anything due is on the phone too, as tasks.
+private val SCHOOL = rx("^(?:(?:did|have|has) (?:any |my |the )*deadlines? (?:been )?(?:change|move)\\w*\\b|(?:what|any|are there any) new (?:assignments?|homework|(?:school )?announcements?)\\b" +
+    "|when am i free\\b|what (?:should|shall) i (?:work|focus) on\\b|how (?:are|did) my ads\\b)")
 private val FIRST = rx("(?:the )?(?:first|former)(?: one)?")
 private val SECOND = rx("\\bcloud\\b|second|latter")
 private val IT_WORDS = rx("\\b(?:it|that|they|them|those|these|this|he|she|(?:which|the|that|another) (?:one|other)s?)\\b")
@@ -146,7 +146,11 @@ private val SPACES = Regex("\\s+")
 private class Reading(val state: ConversationState, val paired: Boolean, val now: LocalDateTime) {
     /** A message for Claude: to Windows when paired, else say plainly that it needs Windows. */
     fun claude(kind: String, text: String, again: String = "") =
-        Understood(kind, text, "claude_code", if (paired) Route(ASK_WINDOWS) else Route(reply = claudeNeedsWindows(again)))
+        Understood(kind, text, "claude_code", if (paired) Route(ASK_WINDOWS) else Route(reply = needsWindows("Claude Code", again)))
+
+    /** The same for a service that is connected on Windows. */
+    fun service(text: String, app: String?, again: String) = Understood("new", text, app, topic = if (app == null) "school" else null,
+        route = if (paired) Route(ASK_WINDOWS) else Route(reply = needsWindows(if (app == null) "Checking school and calendars" else APP_BY_ID.getValue(app).label, again)))
 
     fun understand(raw: String): Understood {
         val said = joinSpelling(clean(raw))
@@ -273,6 +277,8 @@ private class Reading(val state: ConversationState, val paired: Boolean, val now
                 (app == "claude_code" && (again.isNotEmpty() || ASKS_SERVICE.containsMatchIn(text)))
             if (aboutSessions) return claude("new", text, again)
         }
+        if (app in ON_WINDOWS && ASKS_SERVICE.containsMatchIn(text)) return service(text, app, again)
+        if (app == null && paired && SCHOOL.containsMatchIn(text)) return service(text, null, again)
         if (app != null && !isClaude && (app == "whatsapp" || app in PLANNED) && ASKS_SERVICE.containsMatchIn(text))
             return Understood("new", text, app, Route(reply = explain(app, again)))
         val short = (text.split(SPACES).filter { it.isNotEmpty() }.size <= 4 && !QUESTION.containsMatchIn(text)) || IT_WORDS.containsMatchIn(text)
@@ -318,7 +324,7 @@ fun settle(state: ConversationState, u: Understood, original: String, calls: Lis
         state.lastToolResult = call.message.take(500)
         call.entity?.let { state.lastEntity = it; state.entityTurn = state.turn; topic = topic ?: TOPIC_OF_TOOL[it.kind] }
     }
-    if (route?.tool == ASK_WINDOWS || route?.reply?.endsWith(NO_CLAUDE) == true) { state.lastEntity = Entity("claude", "", "Claude Code"); state.entityTurn = state.turn }
+    if (u.app == "claude_code" && (route?.tool == ASK_WINDOWS || route?.reply?.endsWith(NEEDS_WINDOWS) == true)) { state.lastEntity = Entity("claude", "", "Claude Code"); state.entityTurn = state.turn }
     if (topic == null && u.kind != "new") topic = state.topic
     if (topic != state.topic && calls.none { it.ok } && u.kind == "new" && state.entityTurn != state.turn) state.lastEntity = null  // the user has moved on
     state.topic = topic

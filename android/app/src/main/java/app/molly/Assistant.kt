@@ -63,7 +63,7 @@ class Assistant(private val store: Store, private val control: Control, private 
             val route = u.route
             if (route?.reply != null) return reply(chat, route.reply, source, token)
             if (route?.tool == ASK_WINDOWS) {
-                store.setMeta("claude:$messageId", "1")  // only Windows can answer this one
+                store.setMeta("claude:$messageId", if (u.app == "claude_code") "1" else "service")  // only Windows can answer this one
                 askWindows(chat, messageId, u.text)
                 if (!link.state.value.online) speak("I can't reach Windows, so that is waiting for it.", source)
                 return
@@ -91,7 +91,7 @@ class Assistant(private val store: Store, private val control: Control, private 
         val reply = messages.getOrNull(last)
         if (reply != null && reply["device_id"] != store.deviceId && store.meta("heard:$chat") != reply["id"]) {
             val asked = messages.take(last).lastOrNull { it["role"] == "user" }
-            heardFromWindows(state, reply.text("text"), reply["source"] == "claude" || asked != null && store.meta("claude:${asked["id"]}") != null)
+            heardFromWindows(state, reply.text("text"), reply["source"] == "claude" || asked != null && store.meta("claude:${asked["id"]}") == "1")
             store.setMeta("heard:$chat", reply.text("id"))
         }
         return state
@@ -192,8 +192,8 @@ class Assistant(private val store: Store, private val control: Control, private 
             if (role == "user") hidden = store.meta("claude:${m["id"]}") != null
             val text = when {
                 role == "user" -> store.meta("turn:${m["id"]}")?.let { JSONObject(it).getString("resolved") } ?: m.text("text")
-                // What Windows said about Claude Code sessions stays out of unrelated requests.
-                hidden || m["source"] == "claude" -> "(An answer about their Claude Code sessions.)"
+                // What Windows said about sessions, school or ads stays out of unrelated requests.
+                hidden || m["source"] == "claude" || m["source"] == "briefing" -> "(An answer from their Windows computer.)"
                 else -> m.text("text")
             }
             role to text.take(600)

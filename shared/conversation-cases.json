@@ -1326,14 +1326,15 @@
 "expect": {
 "kind": "new",
 "text": "what's new on eDimension",
-"tool": null,
+"tool": "ask_windows",
 "args": {},
-"reply": "I can show eDimension deadlines from its calendar link once it's turned on, but it isn't connected yet. Paste eDimension's calendar link on the School page.",
+"reply": null,
 "topic": "edimension",
 "pending": null,
 "more": []
 },
-"calls": []
+"calls": [],
+"differs": "eDimension is connected on Windows, so the phone hands the request over."
 },
 {
 "text": "what about telegram",
@@ -1356,7 +1357,7 @@
 "text": "read my WhatsApp messages",
 "tool": null,
 "args": {},
-"reply": "Imported WhatsApp chats stay on your Windows computer. Search them on its WhatsApp page. I can't see live messages or send any.",
+"reply": "Imported WhatsApp chats stay on your Windows computer. Search them on its Chats page. I can't see live messages or send any.",
 "topic": "whatsapp",
 "pending": null,
 "more": []
@@ -1383,14 +1384,101 @@
 "expect": {
 "kind": "new",
 "text": "any new Email",
-"tool": null,
+"tool": "ask_windows",
 "args": {},
-"reply": "I can read school email, without sending or changing any once it's turned on, but it isn't connected yet. Set it up on the School page.",
+"reply": null,
 "topic": "email",
 "pending": null,
 "more": []
 },
+"calls": [],
+"differs": "School email is connected on Windows, so the phone hands the request over."
+}
+]
+},
+{
+"name": "school and ads questions",
+"paired": true,
+"turns": [
+{
+"text": "Did any deadline change?",
+"expect": {
+"kind": "new",
+"text": "Did any deadline change",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "school",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "School is connected on Windows, so the phone hands the request over."
+},
+{
+"text": "what should I work on today",
+"expect": {
+"kind": "new",
+"text": "what should I work on today",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "school",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "School is connected on Windows, so the phone hands the request over."
+},
+{
+"text": "add lunch to my calendar tomorrow",
+"expect": {
+"kind": "new",
+"text": "add lunch to my Google Calendar tomorrow",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "calendar",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Google Calendar is connected on Windows, so the phone hands the request over."
+},
+{
+"text": "tell me a joke",
+"expect": {
+"kind": "new",
+"text": "tell me a joke",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
 "calls": []
+}
+]
+},
+{
+"name": "a service asked for on an unpaired phone",
+"paired": false,
+"turns": [
+{
+"text": "any new emails?",
+"expect": {
+"kind": "new",
+"text": "any new Email",
+"tool": null,
+"args": {},
+"reply": "Email runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings.",
+"topic": "email",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "The phone says it needs Windows."
 }
 ]
 },

@@ -39,7 +39,7 @@ class Fixed(datetime):
 NO_CLAUDE = "runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings."
 SAY = "Claude Code " + NO_CLAUDE
 YES_SAY, GOT_SAY = "Yes, Claude Code. It " + NO_CLAUDE, "Got it, Claude Code. It " + NO_CLAUDE
-WHATSAPP = "Imported WhatsApp chats stay on your Windows computer. Search them on its WhatsApp page. I can't see live messages or send any."
+WHATSAPP = "Imported WhatsApp chats stay on your Windows computer. Search them on its Chats page. I can't see live messages or send any."
 
 
 def windows(**more):
@@ -50,6 +50,11 @@ def windows(**more):
 def alone(reply, **more):
     """The same on a phone that isn't paired."""
     return "Without a paired computer the phone says Claude Code needs Windows.", {"tool": None, "args": {}, "reply": reply, "pending": None, **more}
+
+
+def service(label):
+    """Something connected on Windows: a paired phone hands it over."""
+    return f"{label} is connected on Windows, so the phone hands the request over.", {"tool": "ask_windows", "args": {}, "reply": None, "pending": None}
 
 
 def whatsapp():
@@ -99,8 +104,13 @@ CONVERSATIONS = [
         "add milk to my tasks and remind me to call Sam tomorrow at 9am", "add task bread and butter", "add eggs to my tasks and remind me to call the bank")),
     ("a tool that fails", {}, [call("complete_task", title="unicorn"), {"content": "I couldn't find a task like that."}], turns("I finished the unicorn")),
     ("services say what they really are", {}, [{"content": "Blackboard software."}], turns(
-        "what's new on e dimension?", "what about telegram", ("read my whatsapp messages", whatsapp()), "who makes eDimension",
-        "any new emails?")),
+        ("what's new on e dimension?", service("eDimension")), "what about telegram", ("read my whatsapp messages", whatsapp()), "who makes eDimension",
+        ("any new emails?", service("School email")))),
+    ("school and ads questions", {}, [{"content": "Fine."}], turns(
+        ("Did any deadline change?", service("School")), ("what should I work on today", service("School")), ("add lunch to my calendar tomorrow", service("Google Calendar")),
+        "tell me a joke")),
+    ("a service asked for on an unpaired phone", {"paired": False}, [], turns(
+        ("any new emails?", ("The phone says it needs Windows.", {"tool": None, "args": {}, "reply": "Email " + NO_CLAUDE, "pending": None})))),
     ("connecting and disconnecting", {}, [{"content": "Hello."}] * 2, turns(
         "what is Claude Code good for", ("connect cloud code", windows()), "so what is Claude Code good for", ("disconnect claude code", windows()))),
     ("searching, picking and asking about sessions", {"on": True}, [{"content": "Paris."}, {"content": "Did what finish?"}], turns(

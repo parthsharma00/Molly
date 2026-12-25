@@ -146,7 +146,16 @@ Do not run `connectedDebugAndroidTest` on a phone or emulator you care about. It
 
 ### Checked on the emulator only
 
-EMULATOR_RESULTS
+These are **emulator** results. None of them is a phone result.
+
+- The unit tests (9) and the on-device tests (11) passed.
+- In aeroplane mode: "Add a task", then the details, "Actually, Friday", "call it Physics lab report" and "I've finished it" all changed one task.
+- With the phone not paired, the reported Claude conversation got three different, honest answers.
+- A question Molly had asked was still waiting after the app was force stopped and opened again.
+- A reminder fired on time after Android killed the app in the background. To test this, Molly was first unset as the digital assistant, because Android keeps the assistant app running.
+- Stop and Pause ended a Gemma reply while it was being written. The half-written text is not kept.
+- "Answer on phone" answered a waiting question. A Claude Code question does not offer it.
+- With the Gemma model, "I need to post the parcel on Monday, keep track of it" added a task.
 
 ### Never checked on a real phone
 

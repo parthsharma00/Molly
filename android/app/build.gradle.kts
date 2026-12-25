@@ -25,7 +25,7 @@ android {
     }
     buildFeatures { compose = true }
     // CoreTest replays the shared conversations on the device, where the regular expressions are Android's own.
-    sourceSets { getByName("androidTest") { assets.srcDir("../../shared") } }
+    sourceSets { getByName("androidTest") { assets.directories.add("../../shared") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

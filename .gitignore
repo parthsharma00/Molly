@@ -1,0 +1,41 @@
+# Private: chats, recordings, databases, settings. Never publish these.
+/data/
+/imports/
+*.zip
+!/samples/*.zip
+/instagram-*/
+/WhatsApp Chat*/
+*.db
+*.db-wal
+*.db-shm
+*.opus
+*.m4a
+*.ogg
+*.mp3
+*.wav
+.env
+.env.*
+*.pem
+*.key
+*.keystore
+*.jks
+client_secret*.json
+credentials*.json
+token*.json
+local.properties
+
+# Models and builds
+*.litertlm
+*.onnx
+*.safetensors
+*.gguf
+*.apk
+.venv/
+.venv-voice/
+__pycache__/
+*.pyc
+.pytest_cache/
+android/.gradle/
+android/.kotlin/
+android/**/build/
+*.log

@@ -350,7 +350,9 @@ def test_a_microphone_that_stops_sending_is_noticed(devices):
     assert recorder.lost
 
 
-def test_the_microphone_check_prints_numbers_and_names_only(devices, mic, monkeypatch):
+def test_the_microphone_check_prints_numbers_and_names_only(devices, monkeypatch):
+    monkeypatch.setattr(audio, "privacy_blocked", lambda: False)
+    monkeypatch.setattr(audio, "_windows_input_level", lambda: (1.0, False))
     said = []
     monkeypatch.setattr(audio.time, "sleep", lambda _: None)
     assert audio.check_microphone("", said.append) == 1  # the stand-in sends nothing

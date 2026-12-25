@@ -40,10 +40,12 @@ data class Model(val id: String, val name: String, val note: String, val file: S
                  val megabytes: Int, val needsFreeMb: Int, val usesTools: Boolean = true)
 
 private const val HF = "https://huggingface.co/litert-community"
+private const val CORRECTION = "You just told the user something was saved, changed or will be remembered, but you called no tool, so " +
+    "nothing happened. Call the right tool now. If no tool fits, tell the user plainly that nothing was saved."
 val MODELS = listOf(
     Model("gemma-4-e2b", "Gemma 4 E2B", "Best answers on a phone. Needs a lot of memory", "gemma-4-E2B-it.litertlm",
         "$HF/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm", "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415", 2482, 2000),
-    Model("qwen3-1.7b", "Qwen3 1.7B", "A middle choice", "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+    Model("qwen3-1.7b", "Qwen3 1.7B", "Slower than Gemma and less reliable", "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
         "$HF/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm", "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8", 977, 1300),
     Model("qwen3-0.6b", "Qwen3 0.6B", "Small and light. Chat only: it can't add tasks, and it makes more mistakes", "Qwen3-0.6B.litertlm",
         "$HF/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm", "c5f39b4191926786c3e6668b62af4d6eb15248dfc7a5348252a9b406f33f2108", 614, 800, usesTools = false))
@@ -172,11 +174,16 @@ class Llm(private val context: Context, private val store: Store, private val sc
     /** Gives the memory back when Android asks, unless an answer is being written. */
     fun releaseIfIdle() { if (lock.tryLock()) try { closeEngine() } finally { lock.unlock() } }
 
-    data class Reply(val text: String, val acted: Boolean, val model: String)
+    /** [toolWords]: the reply is the tools' own words about what they did. */
+    data class Reply(val text: String, val model: String, val toolWords: Boolean = false)
 
-    /** Cancelling the coroutine stops the model. [act] runs a tool; without it the model can only talk. */
+    /**
+     * Cancelling the coroutine stops the model. [act] runs a tool; with no [tools] the model can only talk. A reply
+     * that claims something [untrue] is sent back once. When [mayFinish], a tool's words about an action are the answer.
+     */
     suspend fun chat(system: (canAct: Boolean) -> String, history: List<Pair<String, String>>, question: String, tools: List<Tool>,
-                     act: (String, Map<String, String?>) -> Actions.Result, onText: (String) -> Unit): Reply = lock.withLock {
+                     act: (String, Map<String, String?>) -> Actions.Result, untrue: (String) -> Boolean, mayFinish: Boolean,
+                     onText: (String) -> Unit): Reply = lock.withLock {
         unload?.cancel()
         val problems = mutableListOf<String>()
         for (model in candidates()) {
@@ -187,14 +194,15 @@ class Llm(private val context: Context, private val store: Store, private val sc
                 continue
             }
             val offered = if (model.usesTools) tools else emptyList()
-            try { return@withLock converse(ready, model, system(offered.isNotEmpty()), history, question, offered, act, onText) }
+            try { return@withLock converse(ready, model, system(offered.isNotEmpty()), history, question, offered, act, untrue, mayFinish, onText) }
             finally { unload = scope.launch { delay(3 * 60_000); release() } }
         }
         throw NoModel(if (problems.isEmpty()) "No language model is installed on this phone." else problems.joinToString(". ") + ".")
     }
 
     private suspend fun converse(engine: Engine, model: Model, system: String, history: List<Pair<String, String>>, question: String,
-                                 tools: List<Tool>, act: (String, Map<String, String?>) -> Actions.Result, onText: (String) -> Unit): Reply {
+                                 tools: List<Tool>, act: (String, Map<String, String?>) -> Actions.Result, untrue: (String) -> Boolean,
+                                 mayFinish: Boolean, onText: (String) -> Unit): Reply {
         val conversation = engine.createConversation(ConversationConfig(
             systemInstruction = Contents.of(system),
             initialMessages = history.map { (role, text) -> if (role == "user") Message.user(text) else Message.model(text) },
@@ -206,23 +214,38 @@ class Llm(private val context: Context, private val store: Store, private val sc
             automaticToolCalling = false))
         val shown = StringBuilder()
         var acted = false
+        var corrected = false
         try {
             var message = Message.user(question)
-            repeat(4) { round ->
+            repeat(5) { round ->
                 val calls = mutableListOf<ToolCall>()
                 conversation.sendMessageStream(message, extraContext = mapOf("enable_thinking" to false)).collect {
                     calls += it.toolCalls
                     words(it).let { new -> if (new.isNotEmpty()) { shown.append(new); onText(visible(shown)) } }
                 }
-                if (calls.isEmpty() || round == 3) return Reply(visible(shown), acted, model.name)
-                val results = calls.map { call ->
-                    val result = act(call.name, call.arguments.mapValues { it.value?.toString() })
-                    acted = acted || result.ok
-                    Content.ToolResponse(call.name, JSONObject().put("result", result.message).toString())
+                if (round == 4) return Reply(visible(shown), model.name)
+                if (calls.isEmpty()) {
+                    // Sent back once, and never after it has acted: an action is not repeated to fix a sentence.
+                    if (corrected || acted || tools.isEmpty() || !untrue(visible(shown))) return Reply(visible(shown), model.name)
+                    corrected = true
+                    shown.clear()
+                    onText("")
+                    message = Message.user(CORRECTION)
+                    return@repeat
                 }
-                message = Message.tool(Contents.of(results))
+                val results = calls.map { call -> act(call.name, call.arguments.mapValues { it.value?.toString() }) }
+                acted = acted || results.any { it.ok }
+                if (mayFinish && results.all { it.ok && it.direct }) {
+                    val said = listOf(visible(shown), results.joinToString("\n") { it.message }).filter { it.isNotEmpty() }.joinToString("\n\n")
+                    onText(said)
+                    return Reply(said, model.name, toolWords = true)
+                }
+                if (shown.isNotEmpty()) shown.append("\n\n")
+                message = Message.tool(Contents.of(calls.zip(results).map { (call, result) ->
+                    Content.ToolResponse(call.name, JSONObject().put("result", result.message).toString())
+                }))
             }
-            return Reply(visible(shown), acted, model.name)
+            return Reply(visible(shown), model.name)
         } finally {
             conversation.cancelProcess()
             conversation.close()

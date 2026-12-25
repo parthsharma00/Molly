@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -55,21 +56,73 @@ class Assistant(private val store: Store, private val control: Control, private 
     }
 
     private suspend fun handle(chat: String, messageId: String, text: String, source: String, token: Control.Token) {
-        val route = route(text)
-        if (route?.reply != null) return reply(chat, route.reply, source, token)
-        if (route != null) return reply(chat, actions.run(route.tool!!, route.args, token, source).message, source, token)
+        val state = stateOf(chat, messageId)
+        val u = understand(text, state, link.state.value.paired)
+        val calls = mutableListOf<Call>()
+        try {
+            val route = u.route
+            if (route?.reply != null) return reply(chat, route.reply, source, token)
+            if (route?.tool == ASK_WINDOWS) {
+                store.setMeta("claude:$messageId", "1")  // only Windows can answer this one
+                askWindows(chat, messageId, u.text)
+                if (!link.state.value.online) speak("I can't reach Windows, so that is waiting for it.", source)
+                return
+            }
+            if (route != null) {
+                val result = act(calls, route.tool!!, route.args, token, source)
+                if (result.ok || !u.soft) return reply(chat, result.message, source, token)
+                calls.clear()
+            }
+            ask(chat, messageId, text, u, state, calls, source, token)
+        } finally {
+            settle(state, u, text, calls)
+            store.setMeta("state:$chat", state.dump())
+            store.setMeta("turn:$messageId", JSONObject().put("topic", state.topic).put("resolved", u.text).toString())
+        }
+    }
 
+    /** What the conversation is about, kept on this phone only, so a restart changes nothing. */
+    private fun stateOf(chat: String, before: String): ConversationState {
+        val state = ConversationState.load(store.meta("state:$chat"))
+        val messages = store.messages(chat, 40).takeWhile { it["id"] != before }
+        val last = messages.indexOfLast { it["role"] == "assistant" }
+        val reply = messages.getOrNull(last)
+        if (reply != null && reply["device_id"] != store.deviceId && store.meta("heard:$chat") != reply["id"]) {
+            val asked = messages.take(last).lastOrNull { it["role"] == "user" }
+            heardFromWindows(state, reply.text("text"), reply["source"] == "claude" || asked != null && store.meta("claude:${asked["id"]}") != null)
+            store.setMeta("heard:$chat", reply.text("id"))
+        }
+        return state
+    }
+
+    private fun act(calls: MutableList<Call>, name: String, args: Map<String, String?>, token: Control.Token, source: String) =
+        actions.run(name, args, token, source).also { calls.add(Call(name, args, it.ok, it.message, it.entity)) }
+
+    /** A question for a language model: Windows' when it is there, else this phone's, else it waits. */
+    private suspend fun ask(chat: String, messageId: String, text: String, u: Understood, state: ConversationState,
+                            calls: MutableList<Call>, source: String, token: Control.Token) {
+        // Windows reads the message itself, except where the phone has had to put it right.
+        val forWindows = if (u.kind == "clarification" || u.kind == "correction") u.text else text
         val windows = link.state.value
         val reachable = windows.online && !windows.paused && windows.model.isNotEmpty()
-        if (windows.paired && (questions == "windows" || (questions == "auto" && reachable))) return askWindows(chat, messageId, text)
+        if (windows.paired && (questions == "windows" || (questions == "auto" && reachable))) return askWindows(chat, messageId, forWindows)
         if (questions != "windows" && llm.ready) try {
-            return answerHere(chat, messageId, text, source, token, mayAct = true)
+            return answerHere(chat, messageId, text, u.text, note(u, state), calls, source, token, mayAct = true)
         } catch (e: NoModel) {
             if (!windows.paired || questions == "phone") return reply(chat, "${e.message} Commands such as \"add task\" still work.", source, token)
         }
-        if (windows.paired && questions != "phone") return askWindows(chat, messageId, text)
+        if (windows.paired && questions != "phone") return askWindows(chat, messageId, forWindows)
         reply(chat, "That needs a language model, and there isn't one on this phone yet. You can download one in Settings, or pair " +
             "with Windows. Tasks, reminders, memory and search work without one. Type \"help\" to see them.", source, token)
+    }
+
+    /** What Molly has worked out about this message, for the model. */
+    private fun note(u: Understood, state: ConversationState): String {
+        val facts = mutableListOf<String>()
+        if (u.app != null && u.app != "email") facts.add("The user is talking about ${APP_BY_ID.getValue(u.app).label}.")
+        if (u.kind == "correction") facts.add("They are correcting how something was heard. Answer the corrected request.")
+        state.entity?.takeIf { u.kind != "new" && it.kind != "claude" }?.let { facts.add("\"It\" most likely means the ${it.kind} \"${it.title}\".") }
+        return facts.joinToString(" ")
     }
 
     /** Leaves the question for Windows. Windows claims it before starting, so it runs at most once. */
@@ -84,15 +137,29 @@ class Assistant(private val store: Store, private val control: Control, private 
         val handedOver = store.delivered(job.text("id"))
         store.update("job", job.text("id"), "status" to "cancelled")
         val token = control.token()
-        val source = store.get("message", job.text("message_id"))?.get("source") ?: "typed"
+        val chat = job.text("conversation_id")
+        val messageId = job.text("message_id")
+        val source = store.get("message", messageId)?.get("source") ?: "typed"
         work.launch {
             turn.withLock {
-                try { answerHere(job.text("conversation_id"), job.text("message_id"), job.text("request"), source, token, mayAct = !handedOver) }
-                catch (e: NoModel) { reply(job.text("conversation_id"), e.message!!, source, token) }
-                finally { writing.value = null; afterChange() }
+                val calls = mutableListOf<Call>()
+                try { answerHere(chat, messageId, job.text("request"), job.text("request"), "", calls, source, token, mayAct = !handedOver) }
+                catch (e: NoModel) { reply(chat, e.message!!, source, token) }
+                finally {
+                    calls.lastOrNull { it.ok && it.entity != null }?.let {
+                        val state = ConversationState.load(store.meta("state:$chat"))
+                        state.lastEntity = it.entity
+                        state.entityTurn = state.turn
+                        store.setMeta("state:$chat", state.dump())
+                    }
+                    writing.value = null; afterChange()
+                }
             }
         }
     }
+
+    /** True for a request only Windows can answer, so the phone doesn't offer to. */
+    fun needsWindows(messageId: String) = store.meta("claude:$messageId") != null
 
     fun cancelJob(job: Row) { store.update("job", job.text("id"), "status" to "cancelled"); afterChange() }
 
@@ -102,24 +169,53 @@ class Assistant(private val store: Store, private val control: Control, private 
         afterChange()
     }
 
-    private suspend fun answerHere(chat: String, messageId: String, text: String, source: String, token: Control.Token, mayAct: Boolean) {
+    /** [said] is what the user typed or spoke, and [question] is what Molly understood by it. */
+    private suspend fun answerHere(chat: String, messageId: String, said: String, question: String, note: String,
+                                   calls: MutableList<Call>, source: String, token: Control.Token, mayAct: Boolean) {
         writing.value = ""
-        val earlier = store.messages(chat, 40).takeWhile { it["id"] != messageId }.takeLast(6).map { it.text("role") to it.text("text").take(600) }
-            .dropWhile { it.first != "user" }
+        var hidden = false
+        val earlier = store.messages(chat, 40).takeWhile { it["id"] != messageId }.map { m ->
+            val role = m.text("role")
+            if (role == "user") hidden = store.meta("claude:${m["id"]}") != null
+            val text = when {
+                role == "user" -> store.meta("turn:${m["id"]}")?.let { JSONObject(it).getString("resolved") } ?: m.text("text")
+                // What Windows said about Claude Code sessions stays out of unrelated requests.
+                hidden || m["source"] == "claude" -> "(An answer about their Claude Code sessions.)"
+                else -> m.text("text")
+            }
+            role to text.take(600)
+        }.takeLast(6).dropWhile { it.first != "user" }
         val facts = store.memories().takeLast(20).joinToString("") { "\n- ${it["text"]}" }
         val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy, h:mm a", Locale.ENGLISH))
         fun system(canAct: Boolean) = "You are Molly, the user's personal assistant, running on their phone with no internet access. It is $now. " +
             "Reply in plain, friendly, short sentences. " +
-            (if (canAct) "To add a task, set a reminder, finish a task or remember a fact, call the matching tool. Never say something is saved, set or done unless a tool confirmed it. "
+            (if (canAct) "To add, change or finish a task, set or move a reminder, or remember a fact, call the matching tool. To correct or move a task, use update_task. " +
+                "Never say something is saved, set or done unless a tool confirmed it. "
             else "You can only talk: you can't save, change or remember anything. If asked to, say to type a command such as \"add task buy milk\" or \"remind me to call mum at 7pm\". ") +
             "You cannot see live information, send messages or open files. For other questions, answer from your own knowledge." +
-            if (facts.isNotEmpty()) "\nFacts the user asked you to remember:$facts" else ""
-        var done = ""
-        val answer = llm.chat(::system, earlier, text, if (mayAct) actions.forModel else emptyList(),
-            { name, args -> actions.run(name, args, token, source).also { done = it.message } }) { if (!token.cancelled) writing.value = it }
+            (if (facts.isNotEmpty()) "\nFacts the user asked you to remember:$facts" else "") +
+            (if (note.isNotEmpty()) "\n$note" else "")
+
+        // A model only gets the tools that remove things when the user's own words ask for that.
+        val mayRemove = REMOVE.containsMatchIn(said)
+        val offered = if (!mayAct) emptyList() else actions.forModel + if (mayRemove) REMOVERS.mapNotNull(actions.tools::get) else emptyList()
+        fun done() = calls.filter { it.ok && actions.tools[it.name]?.readOnly == false }.map { it.name }.toSet()
+        val answer = llm.chat(::system, earlier, question, offered, { name, args ->
+            val tool = offered.find { it.name == name }
+            when {
+                name in REMOVERS && !mayRemove -> Actions.Result(false, "Not done: the user did not ask to remove anything. " +
+                    "If they are correcting or moving something, use update_task or update_reminder.")
+                tool == null -> Actions.Result(false, "There is no tool called $name.")
+                !tool.readOnly && calls.any { it.ok && it.name == name && it.args == args } -> Actions.Result(true, "Already done in this turn. Do not repeat it.")
+                else -> act(calls, name, args, token, source)
+            }
+        }, untrue = { claimsAction(it, done()) }, mayFinish = !MORE_TO_DO.containsMatchIn(question)) { if (!token.cancelled) writing.value = it }
         token.check()
-        val claim = if (!answer.acted && CLAIM.containsMatchIn(answer.text.take(160).replace('\u2019', '\''))) "\n\nI haven't actually saved or changed anything, though. Try a command such as \"add task\"." else ""
-        reply(chat, answer.text.ifEmpty { done.ifEmpty { "I don't have an answer for that." } } + claim, source, token)
+        var text = answer.text.ifEmpty { calls.filter { it.ok }.joinToString("\n") { it.message }.ifEmpty { "I don't have an answer for that." } }
+        if (!answer.toolWords && claimsAction(answer.text, done()))
+            text += if (done().isNotEmpty()) "\n\nTo be clear, I haven't actually done that."
+            else "\n\nI haven't actually saved or changed anything, though. Try asking again in different words."
+        reply(chat, text, source, token)
     }
 
     private fun save(chat: String, role: String, text: String, source: String) =
@@ -151,10 +247,29 @@ class Assistant(private val store: Store, private val control: Control, private 
     }
 
     fun resume() { control.resume(); afterChange() }
-
-    private companion object {
-        // As in molly/assistant.py: small models sometimes say they did something without doing it.
-        const val DID = "(?:set|added|saved|noted|marked|recorded|created|scheduled|updated|completed|cancell?ed|deleted|removed|made a note)"
-        val CLAIM = Regex("\\bI(?:'ve| have)?(?: now| also| just)? $DID\\b|\\bI(?:'ll| will)(?: now| also)? (?:set|add|save|note|remind|remember|track)\\b|\\b(?:is|been|are) (?:now )?$DID\\b", RegexOption.IGNORE_CASE)
-    }
 }
+
+// As in molly/assistant.py: small models sometimes say they did something without calling a tool. Only the
+// opening of a reply is checked, so drafts and essays written in the first person are left alone.
+private const val DID = "(?:set|added|saved|noted|marked|recorded|created|scheduled|updated|completed|cancell?ed|deleted|removed|made a note)"
+private const val WILL = "(?:set|add|save|note|mark|remind|remember|track|keep track|keep (?:that|this|it) in mind|nudge|ping|cancel|delete|remove|make (?:a note|sure))"
+private fun rx(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
+private val CLAIM = rx("\\bI(?:'ve| have)?(?: now| also| just)? $DID\\b|\\bI(?:'ll| will)(?: now| also)? $WILL\\b|\\b(?:is|been|are) (?:now )?$DID\\b")
+// Claims only particular tools can make true. The phone has none of them.
+private val OUTSIDE = rx("\\bI(?:'ve| have)? (?:now |also |just )?(?:sent|emailed|messaged|posted|submitted|booked|paid|called|uploaded)\\b" +
+    "|\\b(?:has|have) been (?:sent|submitted|posted|booked|paid|uploaded)\\b")
+private val SESSION = rx("\\bI(?:'ve| have)? (?:now |also |just )?(?:started|launched|opened|kicked off|asked Claude|told Claude)\\b" +
+    "|\\bsession (?:is|has been|was) (?:now )?(?:started|launched|running)\\b")
+private val ENDS_SESSION = setOf("start_claude_work", "continue_claude_work", "review_claude_work", "claude_work_status", "list_claude_sessions", "show_claude_session")
+
+/** True if the reply opens by claiming something that no tool in [done] did. */
+fun claimsAction(text: String, done: Set<String> = emptySet()): Boolean {
+    val opening = text.trim().take(160).replace('\u2019', '\'')
+    if (OUTSIDE.containsMatchIn(opening) || SESSION.containsMatchIn(opening) && done.none { it in ENDS_SESSION }) return true
+    return done.isEmpty() && CLAIM.containsMatchIn(opening)
+}
+
+// Small models sometimes delete something the user only wanted to change.
+val REMOVE = rx("\\b(?:delet\\w*|remov\\w*|cancel\\w*|drop|scrap|clear|erase|bin|get rid|take .+ off|forget|never ?mind|no longer|don'?t (?:need|want)|not needed|stop)\\b")
+val REMOVERS = setOf("delete_task", "cancel_reminder", "forget")
+private val MORE_TO_DO = rx("\\b(?:and|then|also|after that|plus)\\b|\\?")  // the request may have a second part

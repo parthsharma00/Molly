@@ -9,7 +9,9 @@ import java.util.Locale
  * Patterns must match the whole phrase, so open questions are never mistaken for commands.
  */
 
-data class Route(val tool: String? = null, val args: Map<String, String> = emptyMap(), val reply: String? = null)
+/** [reply] is a direct answer. [pending] means the reply asks for what that action still needs. */
+data class Route(val tool: String? = null, val args: Map<String, String> = emptyMap(), val reply: String? = null,
+                 val pending: Pair<String, Map<String, String>>? = null)
 
 const val HELP = """These work with no internet, no Windows and no language model:
 
@@ -90,7 +92,7 @@ private fun capital(text: String) = text.replaceFirstChar { it.uppercase() }
 fun taskRoute(body: String, now: LocalDateTime = LocalDateTime.now()): Route {
     val found = parseWhen(body, now)
     val title = found?.rest ?: body.trim()
-    if (title.isEmpty()) return Route(reply = "What should the task be called?")
+    if (title.isEmpty()) return Route(reply = "What should the task be called?", pending = "add_task" to emptyMap())
     return Route("add_task", mapOf("title" to capital(title)) + if (found != null) mapOf("when" to stamp(found)) else emptyMap())
 }
 
@@ -98,9 +100,9 @@ fun reminderRoute(body: String, now: LocalDateTime = LocalDateTime.now()): Route
     val (repeat, rest) = parseRepeat(body)
     val found = parseWhen(rest, now)
     val subject = (found?.rest ?: rest).trim().replace(Regex("^(?:to|that|about|of|for)\\s+", I), "").replace(Regex("\\s+(?:to|at|on)$"), "")
-    if (subject.isEmpty()) return Route(reply = "What should I remind you about?")
+    if (subject.isEmpty()) return Route(reply = "What should I remind you about?", pending = "set_reminder" to emptyMap())
     if (found == null && repeat == null)
-        return Route(reply = "When should I remind you? For example: \"remind me to $subject tomorrow at 9am\".")
+        return Route(reply = "When should I remind you? For example: \"remind me to $subject tomorrow at 9am\".", pending = "set_reminder" to mapOf("text" to capital(subject)))
     val at = if (found != null) stamp(found) else "9am"
     return Route("set_reminder", mapOf("text" to capital(subject), "when" to if (repeat != null) "$repeat $at" else at))
 }

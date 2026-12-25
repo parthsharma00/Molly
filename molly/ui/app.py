@@ -420,6 +420,8 @@ class MainWindow(QMainWindow):
             self.show_notice(data["text"])
             if not self.isActiveWindow() and self.config.overlay == "never" and not self._settings:
                 self.tray.showMessage("Molly", data["text"], theme.icon())
+        elif name == "notice_item":  # something a scheduled check found
+            self.tray.showMessage(data["title"], data["detail"] or " ", theme.icon(), 15_000)
         elif name == "claude":  # work Molly gave to Claude Code has ended
             self.tray.showMessage("Claude Code", data["text"], theme.icon(), 15_000)
         elif name == "reminder":

@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any, Callable, Protocol
 
 from . import conversation, names, router
+from .checks import Checks
 from .claude_code import ClaudeCode, describe_run
 from .config import Config
 from .control import Stopped, StopControl, Token
@@ -127,6 +128,7 @@ class Assistant:
         self.claude = ClaudeCode(store, config, self.control, self._claude_finished)
         self.services = Registry([self.claude, WhatsAppChats(store), *planned()])
         self.actions = Actions(store, self.control, local_tools(store) + self.services.tools() + self.claude.switches())
+        self.checks = Checks(store, config, self.control, emit)
         self.scheduler = Scheduler(store, self.control, self._on_reminder)
         self.conversation_id = store.latest_conversation() or self._create_conversation()
         self._jobs: queue.Queue[Job | dict[str, Any] | None] = queue.Queue()  # a dict is finished Claude work to announce
@@ -138,12 +140,14 @@ class Assistant:
         self.claude.start()
         self._worker.start()
         self.scheduler.start()
+        self.checks.start()
         self.start_remote_jobs()
 
     def close(self) -> None:
         self.control._listeners.clear()  # quitting is not the user pressing Stop
         self.control.stop()
         self.claude.close()
+        self.checks.close()
         self.scheduler.close()
         self._jobs.put(None)
         if self._worker.is_alive():
@@ -496,7 +500,8 @@ class Assistant:
         self._save("assistant", f"**Reminder:** {text}", "reminder", self.conversation_id)
         self.emit("reminder", {"text": text})
         self.emit("changed", {})
-        if self.voice and self.config.speak != "off" and not self.config.silent and not self.control.stopped:
+        if self.voice and self.config.speak != "off" and not self.config.silent and not self.control.stopped \
+                and not self.checks.quiet():  # still shown during quiet hours, just not read out
             self.voice.say(f"Reminder: {text}")
 
 

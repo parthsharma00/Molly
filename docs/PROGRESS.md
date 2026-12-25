@@ -9,9 +9,9 @@ Where the work stands, for picking it up again. Updated 25 December 2026.
 - **Claude Code:** list and search sessions on this computer, start sessions on the Claude plan, continue, stop, and review them. One real session was started, finished and continued through Molly.
 - **Android app:** all six milestone workflows, on the emulator only.
 
-## Waiting to be merged
+## In progress
 
-`work/integration` holds the microphone, Android and personality work together. `work/base2` holds scheduled checks, quiet hours, sign-in storage and approvals, for school and business. Merge it after personality: `MIGRATIONS` in `molly/store.py` must list `DDL_4` before `DDL_CHECKS`.
+School monitoring and business reporting, on top of the shared checks, sign-in storage and approvals.
 
 ## Next
 

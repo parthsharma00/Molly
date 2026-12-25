@@ -53,6 +53,11 @@ class Config:
     # Phone
     phone_sync: bool = False  # listen for the paired phone on the home network and Tailscale
     phone_port: int = 47821
+    # Checks and notifications. Times are 24-hour; empty turns one off
+    quiet_from: str = "22:30"
+    quiet_to: str = "07:30"
+    briefing_at: str = "08:00"
+    review_at: str = "21:00"
     # Claude Code. Both are off until the user turns them on
     claude_history: bool = False  # read the sessions stored on this computer
     claude_work: bool = False  # start sessions, using the Claude subscription's limits

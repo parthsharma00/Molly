@@ -39,3 +39,6 @@ android/.gradle/
 android/.kotlin/
 android/**/build/
 *.log
+
+# Working copies used while developing
+.claude/

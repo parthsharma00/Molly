@@ -75,6 +75,7 @@ class Config:
     # Claude Code. Both are off until the user turns them on
     claude_history: bool = False  # read the sessions stored on this computer
     claude_work: bool = False  # start sessions, using the Claude subscription's limits
+    claude_notices: bool = True  # say when a session that worked for long has finished
     claude_folder: str = ""  # where new projects go; empty means Documents/Molly projects
     claude_parallel: int = 2
     claude_timeout_min: int = 45

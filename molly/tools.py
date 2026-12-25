@@ -99,7 +99,7 @@ class Actions:
             except ToolError as exc:
                 return False, str(exc)
             self.ask_approval(name, args, summary)
-            message = f"This needs your approval, so nothing has changed yet: {summary}"
+            message = f"This needs your approval, so nothing has changed yet: {summary} You can approve or decline it on the Today page."
             self.store.log("action", message, args, "blocked")
             return False, message
         return self._run(tool, args, source)

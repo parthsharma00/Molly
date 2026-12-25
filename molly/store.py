@@ -171,6 +171,7 @@ CREATE TABLE approval (
   id TEXT PRIMARY KEY, tool TEXT NOT NULL, arguments TEXT NOT NULL, summary TEXT NOT NULL, created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL, decided_at TEXT, result TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','declined','expired','running','done','failed')));
+ALTER TABLE claude_run ADD COLUMN resume_at TEXT;  -- when work stopped by the plan's limit carries on
 """
 
 # Entry n takes a database from version n to n+1. Only ever add to the end: people have databases at every version.

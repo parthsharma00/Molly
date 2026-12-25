@@ -21,7 +21,8 @@ import subprocess
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+import zipfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -36,6 +37,10 @@ log = logging.getLogger(__name__)
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 TEXT_LIMIT, RESULT_LIMIT, LINE_LIMIT = 2000, 200, 20_000_000
 LIST_LENGTH, REVIEW_ROUNDS = 8, 2
+WEB = "web:"  # starts the id of a conversation from a Claude.ai export
+EXPORT_LIMIT = 2_000_000_000  # bytes, unpacked
+WATCH_S, LONG_MIN = 60, 10  # how often to look, and how long a session must have worked to be worth a notice
+SUMMARY_CHARS = 14_000  # of a session, for the local model
 # Each of these would make Claude Code bill an API account instead of the subscription.
 PAID = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
         "CLAUDE_CODE_USE_FOUNDRY", "AWS_BEARER_TOKEN_BEDROCK")
@@ -59,6 +64,13 @@ def _text(content: Any) -> str:
     if isinstance(content, list):
         content = "\n".join(b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
     return " ".join(_TAGS.sub(" ", content).split()) if isinstance(content, str) else ""
+
+
+def _utc(at: Any) -> str:
+    try:
+        return iso(datetime.fromisoformat(at))
+    except (TypeError, ValueError):
+        return ""
 
 
 def _project(cwd: str) -> str:
@@ -96,7 +108,7 @@ class History:
                     log.warning("Skipped a Claude session file: %s", exc)
             if newest is None:
                 kept = {p.stem for p in files}
-                for row in self.store.query("SELECT id FROM claude_session"):
+                for row in self.store.query("SELECT id FROM claude_session WHERE id NOT LIKE 'web:%'"):
                     if row["id"] not in kept:
                         self._forget(row["id"])
 
@@ -104,6 +116,53 @@ class History:
         with self._lock, self.store.transaction():
             self.store.db.execute("DELETE FROM claude_session")
             self.store.db.execute("DELETE FROM claude_fts")
+
+    def import_export(self, path: str) -> int:
+        """Add the conversations from a Claude.ai data export. Raises ValueError in words for the user."""
+        try:
+            if zipfile.is_zipfile(path):
+                with zipfile.ZipFile(path) as z:
+                    name = next((n for n in z.namelist() if n.rsplit("/", 1)[-1] == "conversations.json"), None)
+                    if not name or z.getinfo(name).file_size > EXPORT_LIMIT:
+                        raise ValueError("That ZIP has no Claude.ai conversations in it." if not name else "That export is too large to read.")
+                    found = json.loads(z.read(name))
+            else:
+                found = json.loads(Path(path).read_bytes())
+        except (OSError, zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError):
+            raise ValueError("I couldn't read that file. Choose the ZIP that Claude.ai sent you.") from None
+        added = 0
+        for chat in found if isinstance(found, list) else []:
+            if not isinstance(chat, dict) or not chat.get("uuid") or not isinstance(chat.get("chat_messages"), list):
+                continue
+            id, words = f"{WEB}{chat['uuid']}", []
+            s = {"id": id, "path": "", "read_to": 0, "project": "Claude.ai", "title": str(chat.get("name") or "")[:120], "first_text": "", "last_text": "",
+                 "started_at": "", "last_at": "", "messages": 0, "results": "[]"}
+            for m in chat["chat_messages"]:
+                if isinstance(m, dict):
+                    self._entry(s, {"type": "user" if m.get("sender") == "human" else "assistant", "timestamp": _utc(m.get("created_at")),
+                                    "message": {"content": _text(m.get("content")) or m.get("text")}}, [], words)
+            if not s["messages"]:
+                continue
+            with self._lock, self.store.transaction():
+                self._forget(id)
+                self.store.db.execute(f"INSERT INTO claude_session ({','.join(s)}) VALUES ({','.join('?' * len(s))})", list(s.values()))
+                self.store.db.executemany("INSERT INTO claude_fts VALUES (?,?,?,?)", words)
+            added += 1
+        if not added:
+            raise ValueError("I found no conversations in that file.")
+        return added
+
+    def words(self, id: str, limit: int) -> str:
+        """What was said, for a summary: the start, and as much of the end as fits."""
+        said = [f"{'User' if r['role'] == 'user' else 'Claude'}: {r['text'][:900]}" for r in
+                self.store.query("SELECT text, role FROM claude_fts WHERE session_id=? ORDER BY rowid", (id,))]
+        start, end, size = said[:3], [], sum(map(len, said[:3]))
+        for line in reversed(said[3:]):
+            if (size := size + len(line)) > limit:
+                end.append("(...)")
+                break
+            end.append(line)
+        return "\n".join(start + end[::-1])
 
     def _forget(self, id: str) -> None:
         with self.store.transaction():
@@ -210,6 +269,9 @@ class ClaudeCode(Integration):
         self.conversation_id = ""  # set by the assistant before each request
         self._closing = threading.Event()
         self._reader: threading.Thread | None = None
+        self.tell: Callable[[str, str], None] = lambda title, detail: None  # a notice that respects quiet hours
+        self.summarise: Callable[[str], str] | None = None  # the local model
+        self._busy: dict[str, float] = {}  # sessions of the user's that are working, and since when
         self.runner = Runner(self)
 
     @property
@@ -231,6 +293,37 @@ class ClaudeCode(Integration):
     def start(self) -> None:
         self.runner.recover()
         self.refresh_soon()
+        threading.Thread(target=self._watch, name="claude-watch", daemon=True).start()
+
+    def _watch(self) -> None:
+        while not self._closing.wait(WATCH_S):
+            try:
+                self.runner.resume_due()
+                self.notice_finished()
+            except Exception:
+                log.exception("Watching Claude Code failed")
+
+    def notice_finished(self, now: float | None = None) -> None:
+        """Tell the user when a session of theirs that had been working for a while stops working."""
+        if not (self.config.claude_history and self.config.claude_notices) or self.control.stopped:
+            self._busy.clear()
+            return
+        now = time.time() if now is None else now
+        newest = self.history.files()[:1]
+        if not self._busy and not (newest and now - newest[0].stat().st_mtime < 300):
+            return  # nothing is happening, so don't start Claude Code just to ask
+        mine = {r["session_id"] for r in self.store.query("SELECT session_id FROM claude_run WHERE session_id!=''")}
+        live = self.live()
+        working = {id for id, s in live.items() if s.get("status") == "busy" and id not in mine}
+        done = {id: since for id, since in self._busy.items() if id not in working}
+        self._busy = {id: self._busy.get(id, now) for id in working}
+        done = {id: since for id, since in done.items() if now - since >= LONG_MIN * 60}
+        if done:
+            self.history.refresh(newest=20)
+        for id, since in done.items():
+            if s := self.history.get(id):
+                after = "It's waiting for you." if id in live else "It has closed."
+                self.tell(f"Claude Code finished: {name_of(s)}", f"It worked for about {int((now - since) // 60)} minutes in {s['project'] or 'its folder'}. {after}")
 
     def refresh_soon(self) -> None:
         if self.config.claude_history and not (self._reader and self._reader.is_alive()):
@@ -275,6 +368,7 @@ class ClaudeCode(Integration):
                  {"query": "A few keywords"}, ("query",), read_only=True, direct=True),
             Tool("show_claude_session", "Details of one Claude Code session: what it was about and how it ended.", self._show, which,
                  ("which",), read_only=True, direct=True),
+            Tool("summarize_claude_session", "Summarise one past Claude Code session.", self._summary, which, ("which",), read_only=True, direct=True),
             Tool("start_claude_work", "Give a coding job to a new Claude Code session. Only when the user asks for Claude to do something.",
                  self.runner.tool_start, {"objective": "The whole job, in the user's words", "project": "The project's name, if stated",
                                           "review": "'yes' only if the user wants a second session to review it"}, ("objective",), direct=True),
@@ -370,8 +464,19 @@ class ClaudeCode(Integration):
                          f"{len(failed)} of its last {len(results)} tool results were errors.")
         return Result("\n".join(lines), {"kind": "claude_session", "id": s["id"], "title": name_of(s)})
 
+    def _summary(self, source: str, which: str) -> str:
+        s = self._find(which)
+        words = self.history.words(s["id"], SUMMARY_CHARS)
+        if not self.summarise or not words:
+            return self._show(source, s["id"])
+        said = self.summarise(words)
+        return Result(f"**{name_of(s)}** in {s['project'] or 'an unknown folder'}, summarised by your local model:\n\n{said}",
+                      {"kind": "claude_session", "id": s["id"], "title": name_of(s)})
+
     def _continue_other(self, source: str, which: str, instruction: str = "") -> str:
         s = self._find(which)
+        if s["id"].startswith(WEB):
+            raise ToolError(f"“{name_of(s)}” is from your Claude.ai export, so I can only read it. Open it at claude.ai to continue it.")
         if s["id"] in self.live():
             raise ToolError(f"“{name_of(s)}” is open in Claude Code. I can see it, but I can't type into a session you have open. "
                             "Continue it there, or ask me to start a new one.")
@@ -389,7 +494,7 @@ class Runner:
         self._lock = threading.Lock()
         self._workers: list[threading.Thread] = []
         self._checked = 0.0
-        owner.control.subscribe(lambda stopped: self.stop_all() if stopped else None)
+        owner.control.subscribe(lambda stopped: (self.stop_all(), self._give_up_waiting()) if stopped else None)
 
     # Records
     def get(self, id: str) -> dict[str, Any]:
@@ -412,6 +517,38 @@ class Runner:
         with self.store.lock:
             self.store.db.execute("UPDATE claude_run SET status='failed', finished_at=?, result=? WHERE status IN ('queued','running')",
                                   (now_iso(), "Molly closed before this finished. It was not started again, in case part of it is already done."))
+
+    # Carrying on after the plan's limit resets
+    def _give_up_waiting(self, id: str = "%") -> None:
+        with self.store.lock:
+            self.store.db.execute("UPDATE claude_run SET resume_at=NULL WHERE status='limited' AND id LIKE ?", (id,))
+
+    def _wait_for(self, id: str, at: Any) -> str:
+        """Remember when to carry on. Returns that in words, or nothing if Claude Code didn't say when the limit resets."""
+        if not isinstance(at, (int, float)) or at <= 0:
+            return " Ask me to continue it once your limit has reset."
+        moment = datetime.fromtimestamp(at, timezone.utc)
+        self._update(id, resume_at=iso(moment + timedelta(minutes=2)))
+        return f" It resets {friendly(iso(moment))}, and I'll carry on then. Tell me to stop it if you'd rather I didn't."
+
+    def resume_due(self) -> None:
+        """Start waiting work again, once. Work that has waited more than a day past its time is left for the user."""
+        if self.owner.control.stopped or not self.config.claude_work:
+            return
+        now = datetime.now(timezone.utc)
+        for run in self.store.query("SELECT * FROM claude_run WHERE status='limited' AND resume_at<=? ORDER BY created_at", (iso(now),)):
+            self._give_up_waiting(run["id"])  # first, so it can't start twice
+            if parse_iso(run["resume_at"]) < now - timedelta(days=1):
+                continue
+            self.check_account()
+            same = {k: run[k] for k in ("parent_id", "review", "round")}
+            if run["kind"] == "review" or not run["session_id"]:
+                again = self._create(run["kind"], run["objective"], run["folder"], run["conversation_id"], **same)
+            else:
+                again = self._create("follow_up", "Your plan's limit stopped you partway. Look at what is already done, then finish the job from there. "
+                                     f"The job was: {run['objective']}", run["folder"], run["conversation_id"], **{**same, "parent_id": run["id"]}, session_id=run["session_id"])
+            self.store.log("claude", f"Carrying on after the plan's limit reset: {run['objective'][:200]}")
+            self._submit(again)
 
     def runs(self, limit: int = 20) -> list[dict[str, Any]]:
         return self.store.query("SELECT * FROM claude_run ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))
@@ -509,6 +646,7 @@ class Runner:
         if not parent["session_id"]:
             raise ToolError("That session never got started, so there is nothing to continue. Ask me to start it again.")
         self.check_account()
+        self._give_up_waiting(parent["id"])
         run = self._create("follow_up", instruction, parent["folder"], self.owner.conversation_id, parent_id=parent["id"], session_id=parent["session_id"])
         self._submit(run)
         return Result(f"I've sent that to the same Claude Code session: “{instruction}”. I'll tell you when it finishes.", self._about(run))
@@ -523,6 +661,9 @@ class Runner:
 
     def tool_stop(self, source: str, which: str = "") -> str:
         run = self._find(which)
+        if run["status"] == "limited" and run["resume_at"]:
+            self._give_up_waiting(run["id"])
+            return Result(f"Okay, I won't carry on with it: “{run['objective']}”.", self._about(run))
         if run["status"] not in ("queued", "running"):
             return Result(f"It isn't running. {describe_run(run)}", self._about(run))
         self._stop(run["id"])
@@ -629,11 +770,11 @@ class Runner:
         elif kind == "rate_limit_event":
             info = event.get("rate_limit_info") or {}
             if info.get("isUsingOverage"):
-                return "limited", "Your Claude plan's limit was reached, and carrying on would have used paid extra usage, so I stopped it."
+                return "limited", "Your Claude plan's limit was reached, and carrying on would have used paid extra usage, so I stopped it." + self._wait_for(id, info.get("resetsAt"))
             if info.get("status") == "rejected":
-                return "limited", f"Your Claude plan's limit was reached.{_resets(info.get('resetsAt'))}"
+                return "limited", f"Your Claude plan's limit was reached.{self._wait_for(id, info.get('resetsAt'))}"
         elif kind == "system" and event.get("subtype") == "api_retry" and event.get("usage_limit"):
-            return "limited", f"Your Claude plan's limit was reached.{_resets((event['usage_limit'] or {}).get('resets_at'))}"
+            return "limited", f"Your Claude plan's limit was reached.{self._wait_for(id, (event['usage_limit'] or {}).get('resets_at'))}"
         elif kind == "result":
             text = str(event.get("result") or "").strip()
             if event.get("is_error") or event.get("subtype") != "success":
@@ -709,10 +850,6 @@ def describe_run(run: dict[str, Any]) -> str:
     word = {"done": "is finished", "failed": "failed", "stopped": "was stopped", "limited": "is on hold"}[run["status"]]
     where = f"\n\nFiles: {run['folder']}" if run["status"] == "done" and run["kind"] != "review" else ""
     return f"{what} {word}.\n\n{run['result'][:1500]}{where}"
-
-
-def _resets(at: Any) -> str:
-    return f" It resets {friendly(iso(datetime.fromtimestamp(at, timezone.utc)))}." if isinstance(at, (int, float)) and at > 0 else ""
 
 
 def _kill(process: subprocess.Popen) -> None:

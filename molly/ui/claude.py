@@ -8,10 +8,10 @@ from typing import Any
 
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget)
+    QApplication, QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLineEdit, QPlainTextEdit, QVBoxLayout, QWidget)
 
 from ..assistant import Assistant
-from ..claude_code import describe_run, name_of
+from ..claude_code import WEB, describe_run, name_of
 from ..when import friendly
 from .connect import Row
 from .pages import Page, ScrollList, button, label
@@ -39,6 +39,14 @@ class ClaudePage(Page):
         self.work.clicked.connect(self._switch_work)
         self.box.addWidget(self.read)
         self.box.addWidget(self.work)
+        self.finished = QCheckBox("Tell me when one of my own sessions finishes after 10 minutes or more")
+        self.finished.clicked.connect(self._switch_notices)
+        self.box.addWidget(self.finished)
+        self.web = button("Add a Claude.ai export…", self._import)
+        row = QHBoxLayout()
+        row.addWidget(self.web)
+        row.addStretch()
+        self.box.addLayout(row)
         self.note = label("", "dim", wrap=True)
         self.box.addWidget(self.note)
         self.list = ScrollList()
@@ -68,8 +76,29 @@ class ClaudePage(Page):
             self.config.save()
             self.refresh()
 
+    def _switch_notices(self, on: bool) -> None:
+        self.config.claude_notices = on
+        self.config.save()
+
+    def _import(self) -> None:
+        """Claude.ai has no way to read chats live, but Settings > Privacy > Export data gives them as a file."""
+        path, _ = QFileDialog.getOpenFileName(self, "Claude.ai export (from Settings > Privacy > Export data)", "", "Claude.ai export (*.zip *.json)")
+        if not path:
+            return
+        self.web.setEnabled(False)
+        self.note.setText("Reading the export…")
+
+        def work() -> None:
+            try:
+                n = self.claude.history.import_export(path)
+                self.switched.emit(False, f"Added {n} Claude.ai conversation{'s' if n != 1 else ''}. They are searched together with your sessions, and stay on this computer.")
+            except ValueError as exc:
+                self.switched.emit(False, str(exc))
+        threading.Thread(target=work, name="claude-export", daemon=True).start()
+
     def _switched(self, ok: bool, message: str) -> None:
         self.read.setEnabled(True)
+        self.web.setEnabled(True)
         self.work.setEnabled(True)
         self.refresh()
         if not ok:
@@ -108,7 +137,9 @@ class ClaudePage(Page):
         on = self.config.claude_history
         self.read.setChecked(on)
         self.work.setChecked(self.config.claude_work)
-        self.search.setVisible(on)
+        self.finished.setChecked(self.config.claude_notices)
+        for widget in (self.search, self.finished, self.web):
+            widget.setVisible(on)
         place = self.list.verticalScrollBar().value()
         self.list.clear()
         runs = self.claude.runner.runs(12)
@@ -130,7 +161,7 @@ class ClaudePage(Page):
             state = live.get(s["id"])
             when = LIVE.get(str(state.get("status")), "open now") if state else friendly(s["last_at"]) if s["last_at"] else "date unknown"
             text = f"“{s['found']}”" if words else s["last_text"][:220]
-            self.list.add(Row(name_of(s), [(f"{s['project'] or 'Unknown folder'}, {when}", "dim"), (text, "dim")], [
+            self.list.add(Row(name_of(s), [(f"{s['project'] or 'Unknown folder'}, {when}", "dim"), (text, "dim")], [] if s["id"].startswith(WEB) else [
                 button("Copy resume command", lambda id=s["id"]: QApplication.clipboard().setText(f"claude --resume {id}"), "quiet")]))
         if not rows:
             self.list.add(label("Nothing matches." if words else "No sessions with messages were found.", "dim"))
@@ -148,9 +179,9 @@ class ClaudePage(Page):
         elif run["kind"] == "follow_up":
             title = f"Follow-up: {title}"
         words = {"queued": "Waiting for its turn", "running": "Working", "done": "Finished", "failed": "Failed", "stopped": "Stopped",
-                 "limited": "On hold, plan limit reached"}[run["status"]]
+                 "limited": f"On hold, carries on {friendly(run['resume_at'])}" if run["resume_at"] else "On hold, plan limit reached"}[run["status"]]
         actions: list[QWidget] = []
-        if run["status"] in ("queued", "running"):
+        if run["status"] in ("queued", "running") or run["resume_at"]:
             actions.append(button("Stop", lambda: self._stop(run["id"])))
         else:
             actions.append(button("Show result", lambda: self._show(title, describe_run(run)), "quiet"))

@@ -96,6 +96,7 @@ _SECOND = re.compile(r",?\s+and\s+(?:then\s+|also\s+|please\s+)*(?=(?:remind me|
 _ORDINALS = {w: i for i, w in enumerate("first second third fourth fifth sixth seventh eighth ninth tenth".split())} | {"last": -1, "latest": 0, "top": 0}
 _PICK = re.compile(r"(?:what (?:about|was|is|happened in)|how about|tell me (?:more )?about|show(?: me)?|open|summari[sz]e|and)?\s*(?:the |number |#)*"
                    rf"(?P<which>{'|'.join(_ORDINALS)}|\d{{1,2}})(?: (?:one|session|project))?(?: about| doing)?", re.I)
+_SUMMARY = re.compile(r"(?:please |can you )?(?:summari[sz]e|sum up|give me a summary)\b", re.I)
 _MORE = re.compile(r"(?:what (?:was|is) (?:it|that|that one) (?:about|doing)|tell me more(?: about (?:it|that))?|more details?|what did (?:it|that) (?:do|say))", re.I)
 
 # Claude Code
@@ -231,7 +232,7 @@ def _follow_up(text: str, state: ConversationState) -> Understood | None:
         index = _ORDINALS.get(which, int(which) - 1 if which.isdigit() else 0)
         if -len(state.items) <= index < len(state.items):
             item = state.items[index]
-            tool = {"claude_session": "show_claude_session", "claude_run": "claude_work_status"}.get(item["kind"])
+            tool = {"claude_session": "summarize_claude_session" if _SUMMARY.match(text) else "show_claude_session", "claude_run": "claude_work_status"}.get(item["kind"])
             if tool:
                 return Understood("follow_up", text, "claude_code", route=Route(tool, {"which": item["id"]}))
         return Understood("follow_up", text, route=Route(reply=f"That list has {len(state.items)} item{'s' if len(state.items) != 1 else ''}. Which one do you mean?"))
@@ -247,6 +248,8 @@ def _follow_up(text: str, state: ConversationState) -> Understood | None:
 
     if kind.startswith("claude"):
         run = kind == "claude_run"
+        if not run and _SUMMARY.match(text) and re.search(r"\b(?:it|that|this)\b", text, re.I):
+            return go("summarize_claude_session", which=id)
         if _STATUS.fullmatch(text) or _MORE.fullmatch(text):
             return go("claude_work_status" if run else "show_claude_session", which=id)
         if run and _DELETE.fullmatch(text):

@@ -1,9 +1,11 @@
 """Whole conversations through the real routing, state and tools. The model is scripted, the Claude history is made up,
 and tests/fake_claude.py stands in for the claude command. Each test checks the reply and what was really stored."""
 import json
+import os
 import subprocess
 import sys
 import time
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -477,3 +479,75 @@ def test_school_answers_and_adding_to_a_calendar(talk, monkeypatch):
     monkeypatch.setattr(t.a.checks.sources["calendar"], "ready", lambda: True)  # a link that can only be read
     t(ask)
     assert t.turn(ask)["action"] == "add_event" and t.turn(ask)["ok"] == 0
+
+
+def test_work_stopped_by_the_limit_carries_on_once_after_the_reset(talk):
+    t = talk(work=True)
+    t("ask claude code to do the limit job")
+    runs = t.a.claude.runner
+    assert wait(lambda: runs.runs()[0]["status"] == "limited")
+    assert "I'll carry on then" in runs.runs()[0]["result"] and runs.runs()[0]["resume_at"]
+    runs.resume_due()  # not yet
+    assert len(runs.runs()) == 1
+
+    def due(ago):
+        with t.store.lock:
+            t.store.db.execute("UPDATE claude_run SET resume_at=? WHERE status='limited'", (iso(datetime.now(timezone.utc) - ago),))
+    due(timedelta(days=3))
+    runs.resume_due()  # far too late to do it unasked
+    assert len(runs.runs()) == 1
+    due(timedelta(minutes=1))
+    t.a.control.stop()
+    t.a.control.resume()
+    runs.resume_due()  # Stop also drops what was waiting
+    assert len(runs.runs()) == 1
+    due(timedelta(minutes=1))
+    runs.resume_due()
+    runs.resume_due()
+    assert len(runs.runs()) == 2 and runs.runs()[0]["kind"] == "follow_up" and runs.runs()[0]["session_id"] == runs.runs()[1]["session_id"]
+    assert wait(lambda: runs.runs()[0]["status"] == "limited")
+
+
+def test_a_long_session_of_the_users_is_announced_once(talk):
+    t = talk(on=True)
+    c, told = t.a.claude, []
+    t("show my claude code sessions")
+    id = c.history.recent()[0]["id"]
+    c.tell = lambda title, detail: told.append((title, detail))
+    live = {id: {"status": "busy"}}
+    c.live = lambda: dict(live)
+    os.utime(c.history.files()[0])
+    now = time.time()
+    c.notice_finished(now)
+    c.notice_finished(now + 1200)
+    live[id] = {"status": "idle"}
+    c.notice_finished(now + 1260)
+    c.notice_finished(now + 1320)
+    assert len(told) == 1 and "21 minutes" in told[0][1] and "waiting for you" in told[0][1]
+    live[id] = {"status": "busy"}
+    c.notice_finished(now + 1400)
+    live.clear()
+    c.notice_finished(now + 1500)  # too short to mention
+    assert len(told) == 1
+
+
+def test_claude_ai_exports_and_summaries(talk, tmp_path):
+    t = talk({"content": "You planned a trip."}, on=True)
+    path = tmp_path / "export.zip"
+    chat = {"uuid": "u1", "name": "Trip to Kyoto", "created_at": "2026-11-01T08:00:00Z", "chat_messages": [
+        {"sender": "human", "text": "Plan three days in Kyoto", "created_at": "2026-11-01T08:00:00.123456Z"},
+        {"sender": "assistant", "text": "", "content": [{"type": "text", "text": "Day one: Fushimi Inari."}], "created_at": "2026-11-01T08:01:00Z"}]}
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("data/conversations.json", json.dumps([chat, {"uuid": "empty", "chat_messages": []}, "junk"]))
+    h = t.a.claude.history
+    assert h.import_export(str(path)) == 1 and h.import_export(str(path)) == 1  # again replaces
+    h.refresh()
+    said = t("search my claude code sessions for Fushimi")
+    assert "Trip to Kyoto" in said and "Claude.ai" in said
+    said = t("summarise it")
+    assert "summarised by your local model" in said and "You planned a trip." in said
+    assert "Day one: Fushimi Inari." in t.a.llm.seen[-1][-1]["content"]
+    assert "from your Claude.ai export" in t("tell it to add a fourth day")
+    path.write_bytes(b"not a zip")
+    with pytest.raises(ValueError, match="couldn't read"):
+        h.import_export(str(path))

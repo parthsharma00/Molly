@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any, Callable, Protocol
 
 from . import conversation, names, router
+from .business import Business
 from .checks import Checks
 from .claude_code import ClaudeCode, describe_run
 from .config import Config
@@ -20,6 +21,7 @@ from .integrations import Registry, WhatsAppChats, planned
 from .llm import ModelUnavailable, Ollama
 from .persona import Persona
 from .scheduler import Scheduler
+from .school import School
 from .store import Store, parse_iso
 from .tools import Actions, ToolError, describe_reminder, describe_task, local_tools, users_time
 from .when import clock
@@ -126,9 +128,11 @@ class Assistant:
         self.control.subscribe(self._on_control)
         self.persona = Persona(store, config)
         self.claude = ClaudeCode(store, config, self.control, self._claude_finished)
-        self.services = Registry([self.claude, WhatsAppChats(store), *planned()])
-        self.actions = Actions(store, self.control, local_tools(store) + self.services.tools() + self.claude.switches())
         self.checks = Checks(store, config, self.control, emit)
+        self.school = School(store, config, self.checks)
+        self.business = Business(store, config, self.checks)
+        self.services = Registry([self.claude, WhatsAppChats(store), *self.school.services(), *self.business.services(), *planned()])
+        self.actions = Actions(store, self.control, local_tools(store) + self.services.tools() + self.claude.switches())
         self.scheduler = Scheduler(store, self.control, self._on_reminder)
         self.conversation_id = store.latest_conversation() or self._create_conversation()
         self._jobs: queue.Queue[Job | dict[str, Any] | None] = queue.Queue()  # a dict is finished Claude work to announce
@@ -279,7 +283,7 @@ class Assistant:
         shown = ""
         correction: list[dict[str, Any]] = []  # shown to the model only until it acts, and never kept
         turn: list[dict[str, Any]] = [{"role": "user", "content": u.text}]
-        topics = {t for t in (u.app, None if u.kind == "new" else state.current_topic) if t} | ({"claude_code"} if u.app == "claude" else set())
+        topics = {t for t in (u.app, u.topic, None if u.kind == "new" else state.current_topic) if t} | ({"claude_code"} if u.app == "claude" else set())
         context = self._load_context(job, topics)
         note = self._note(u, state)
 
@@ -399,7 +403,8 @@ class Assistant:
             if row["role"] == "user" or not blocks:
                 blocks.append([])
                 turn = turns.get(row["id"])
-            hidden = (turn and turn["topic"] == "claude_code" or row["source"] == "claude") and "claude_code" not in topics
+            about = "claude_code" if row["source"] == "claude" else turn and turn["topic"]
+            hidden = about in self.services.private() and about not in topics
             if row["role"] == "user":
                 blocks[-1].append({"role": "user", "content": turn["resolved"] if turn else row["text"]})
                 for call in json.loads(turn["calls"]) if turn and not hidden else []:
@@ -407,7 +412,7 @@ class Assistant:
                         {"function": {"name": call["name"], "arguments": call["arguments"]}}]},
                         {"role": "tool", "tool_name": call["name"], "content": call["result"]}]
             else:
-                blocks[-1].append({"role": "assistant", "content": "(An answer about their Claude Code sessions.)" if hidden
+                blocks[-1].append({"role": "assistant", "content": f"(An answer about their {self.services.all[about].label}.)" if hidden
                                    else row["text"][:CONTEXT_CHARS // 3]})
         while blocks and (blocks[0][0]["role"] != "user" or sum(len(m["content"]) for b in blocks for m in b) > CONTEXT_CHARS):
             blocks.pop(0)  # whole turns, so results never lose their call

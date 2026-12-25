@@ -58,6 +58,12 @@ class Config:
     quiet_to: str = "07:30"
     briefing_at: str = "08:00"
     review_at: str = "21:00"
+    # School. Links and passwords are in Windows Credential Manager, not here
+    school_email: str = "off"  # off | outlook (classic, on this computer) | imap
+    school_address: str = ""  # the account to read; empty means Outlook's main one
+    school_server: str = ""  # imap only
+    school_domains: str = ""  # comma separated; mail from these counts as school mail
+    # Business
     # Claude Code. Both are off until the user turns them on
     claude_history: bool = False  # read the sessions stored on this computer
     claude_work: bool = False  # start sessions, using the Claude subscription's limits

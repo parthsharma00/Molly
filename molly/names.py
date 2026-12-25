@@ -28,6 +28,8 @@ APPS = [
     App("myportal", "MyPortal", r"my[\s-]?portal\b|(?:sutd|school|student) portal\b", ("myportal",)),
     App("meta_ads", "Meta Ads", r"(?:meta|metta|metro|facebook|fb|instagram)[\s-]?(?:ads?|adds|ad account|ads manager)\b", ("meta ads",)),
     App("whatsapp", "WhatsApp", r"(?:what'?s|wats|wat's)[\s-]?app\b", ("whatsapp",)),
+    App("spreadsheet", "Spreadsheet", r"(?:my|our|the) (?:business |sales |orders? |finance )?spread[\s-]?sheet\b"),
+    App("website", "Website", r"(?:my|our) (?:business |online )?(?:website|web ?shop|online (?:store|shop))\b"),
     App("telegram", "Telegram", r"tele[\s-]?gram\b", ("telegram",)),
     App("calendar", "Google Calendar", r"(?:google )?calend[ae]r\b"),
     App("email", "Email", r"(?:school |my )?(?:e[\s-]?mails?|inbox|outlook|gmail)\b"),

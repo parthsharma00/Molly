@@ -27,11 +27,13 @@ from ..voice.stt import SAMPLE_RATE
 from ..voice.tts import Speaker
 from ..whatsapp import NOTE_LIMIT_S, Transcript, WhatsApp
 from . import theme
+from .business import BusinessPage
 from .claude import ClaudePage
 from .connect import ChatsPage, PhonePage
 from .overlay import CommandBox, GlobalHotkey, Overlay, OverlayDirector
 from .pages import ActivityPage, ChatPage, MemoryPage, Page, ScrollList, TasksPage, TodayPage, button, label
 from .personality import PersonalityPage
+from .school import SchoolPage
 from .settings import SettingsDialog
 
 log = logging.getLogger(__name__)
@@ -120,6 +122,8 @@ class MainWindow(QMainWindow):
             "Chat": self.chat,
             "Today": self.today,
             "Tasks": TasksPage(self.assistant),
+            "School": SchoolPage(self.assistant),
+            "Business": BusinessPage(self.assistant),
             "Memory": MemoryPage(self.assistant),
             "Activity": ActivityPage(self.assistant),
             "Claude": ClaudePage(self.assistant),

@@ -197,6 +197,7 @@ def name_of(session: dict[str, Any]) -> str:
 
 class ClaudeCode(Integration):
     id = "claude_code"
+    private = True
     can = "list and search your Claude Code sessions on this computer"
     connect = 'Say "yes" or "connect Claude Code" to turn it on. It only reads what is already stored here.'
 

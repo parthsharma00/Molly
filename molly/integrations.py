@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from .names import BY_ID
+from .router import Route
 from .store import Store
 from .tools import Tool
 
@@ -37,10 +38,19 @@ class Integration:
     id = ""
     can = ""  # completes "I can ..." once it is available
     connect = ""  # what the user does to turn it on
+    private = False  # what it returns is kept out of the prompt once the conversation has moved on
 
     @property
     def label(self) -> str:
         return BY_ID[self.id].label
+
+    def match(self, text: str, named: bool) -> Route | None:
+        """Something certain to do for this request, without the model. named: the user said this service's name."""
+        return None
+
+    def about(self, text: str) -> bool:
+        """True if text is about this service without naming it, so that its tools are offered to the model."""
+        return False
 
     def status(self) -> Status:
         return Status(State.NOT_IMPLEMENTED)
@@ -77,6 +87,20 @@ class Registry:
 
     def get(self, app_id: str | None) -> Integration | None:
         return self.all.get("claude_code" if app_id == "claude" else app_id or "")
+
+    def match(self, text: str, app: str | None) -> tuple[str, Route] | None:
+        """The service named, or else the first available one that is certain what text asks for."""
+        named = self.get(app)
+        for i in [named] if named else self.all.values():
+            if (named or i.status().state is State.AVAILABLE) and (route := i.match(text, bool(named))):
+                return i.id, route
+        return None
+
+    def topic(self, text: str) -> str | None:
+        return next((i.id for i in self.all.values() if i.about(text)), None)
+
+    def private(self) -> set[str]:
+        return {i.id for i in self.all.values() if i.private}
 
     def tools(self) -> list[Tool]:
         """Every tool of every service. Each one is only offered while its service is available."""
@@ -119,6 +143,5 @@ def planned() -> list[Integration]:
         Planned("myportal", "check MyPortal for notices and schedules"),
         Planned("email", "read your email"),
         Planned("calendar", "read or change your calendar"),
-        Planned("meta_ads", "report on your ads"),
         Planned("telegram", "read or send Telegram messages"),
     ]

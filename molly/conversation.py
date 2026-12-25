@@ -289,11 +289,15 @@ def _request(text: str, state: ConversationState, registry: Registry, app: str |
             return Understood("new", text, route=Route("update_task", {"title": m["title"], "when": m["when"]}), soft=True)
     if app in ("claude", "claude_code") and (u := _claude(text, registry, app, again)):
         return u
+    if app not in ("claude", "claude_code") and (found := registry.match(text, app)):
+        return Understood("new", text, app, None if app else found[0], route=found[1])
     service = registry.get(app)
     if service and app not in ("claude", "claude_code") and _ASKS_SERVICE.search(text) and service.status().state is not Ready.AVAILABLE:
         return Understood("new", text, app, route=Route(reply=registry.explain(app, again)))
     short = (len(text.split()) <= 4 and not _QUESTION.search(text)) or re.search(r"\b(?:it|that|they|them|those|these|this|he|she|(?:which|the|that|another) (?:one|other)s?)\b", text, re.I)
     topic = "tasks" if not app and re.search(r"\b(?:tasks?|to-?dos?|to do|deadlines?|due|urgent|overdue|reminders?)\b", text, re.I) else None
+    if not app:
+        topic = registry.topic(text) or topic
     return Understood("follow_up" if state.current_topic and short and not app else "new", text, app, topic)
 
 

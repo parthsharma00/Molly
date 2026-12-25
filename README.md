@@ -92,6 +92,16 @@ The page shows progress, missing attachments, transcripts, and messages that sou
 
 To try it, import the two made-up exports in `samples/`, which overlap on purpose.
 
+## Personality
+
+Molly can write the way the person she is named after writes, if that person has agreed.
+
+1. Import chats with her, then open **Personality**. Confirm that she has agreed, and pick which person she is in each chat.
+2. Under **Voice notes**, decide about recordings whose sender is uncertain. Undecided ones are never used.
+3. Under **Style**, press **Learn her style**. Edit any line, tick the expressions Molly may use, and read exactly what the language model is told. Casual chat, work and motivation each have their own version.
+
+Molly counts habits, such as message length and punctuation, and keeps the numbers rather than the messages. She stays an AI assistant, never claims to be that person, and never mentions the chats. Learning again keeps your changes.
+
 ## Custom voice
 
 Molly can speak in a voice copied from a recording. Only use a recording of someone who has agreed to it.
@@ -154,6 +164,7 @@ Alt held → faster-whisper ──────┤
 | `molly/link.py` | The phone server: pairing, encryption, syncing |
 | `molly/whatsapp.py`, `molly/ui/connect.py` | Chat imports, and the Chats and Phone pages |
 | `molly/exports.py`, `molly/instagram.py` | Open exports as streams, and read Instagram's HTML and JSON |
+| `molly/persona.py`, `molly/habits.py`, `molly/ui/personality.py` | The learned writing style, its permission, and its page |
 | `android/` | The phone app, in Kotlin and Jetpack Compose |
 | `shared/` | The [sync format](docs/SYNC.md) and test cases both apps must pass |
 | `molly/voice/` | Push to talk, microphone, speech recognition, spoken replies |

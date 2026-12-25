@@ -158,6 +158,13 @@ class ChatsPage(WorkPage):
         bar.addStretch()
         self.box.addLayout(bar)
         self._add_progress()
+        self.learned = QFrame(objectName="notice")
+        row = QHBoxLayout(self.learned)
+        row.addWidget(label("The style Molly learned from imported chats still exists.", wrap=True), 1)
+        for text, action in (("Learn again from what is left", self._learn_again), ("Delete it", self._delete_learned), ("Keep it", lambda: None)):
+            row.addWidget(button(text, lambda action=action: (self.learned.hide(), action())))
+        self.learned.hide()
+        self.box.addWidget(self.learned)
         self.tabs = []
         tabs = QHBoxLayout()
         for i in range(len(self.VIEWS)):
@@ -217,6 +224,19 @@ class ChatsPage(WorkPage):
             self._results(text)
         else:
             (self._imports, self._voice_notes, self._attachments, self._suggestions)[self.view]()
+
+    def on_progress(self, data: dict[str, Any]) -> None:
+        super().on_progress(data)
+        if data["stage"] == "deleted":
+            self.learned.setVisible(self.assistant.persona.profile is not None)
+
+    def _learn_again(self) -> None:
+        from .personality import learn
+        self._begin(learn(self.app, self.assistant.persona))
+
+    def _delete_learned(self) -> None:
+        self.assistant.persona.delete()
+        self._say("Deleted what Molly had learned.")
 
     # Choosing what to keep from an Instagram export
     def _choose(self, text: str) -> None:

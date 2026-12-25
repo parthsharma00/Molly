@@ -31,6 +31,7 @@ from .claude import ClaudePage
 from .connect import ChatsPage, PhonePage
 from .overlay import CommandBox, GlobalHotkey, Overlay, OverlayDirector
 from .pages import ActivityPage, ChatPage, MemoryPage, Page, ScrollList, TasksPage, TodayPage, button, label
+from .personality import PersonalityPage
 from .settings import SettingsDialog
 
 log = logging.getLogger(__name__)
@@ -112,6 +113,7 @@ class MainWindow(QMainWindow):
         nav.addWidget(brand)
         self.chat, self.today = ChatPage(self.assistant), TodayPage(self.assistant)
         self.chats_page = ChatsPage(self.assistant, self.whatsapp)
+        self.personality = PersonalityPage(self.assistant, self.whatsapp, self.speaker)
         self.phone = PhonePage(self.assistant, self.link, self.set_phone_sync)
         # Every page, in order. The name is what the button says and what go() takes.
         self.by_name: dict[str, Page] = {
@@ -122,6 +124,7 @@ class MainWindow(QMainWindow):
             "Activity": ActivityPage(self.assistant),
             "Claude": ClaudePage(self.assistant),
             "Chats": self.chats_page,
+            "Personality": self.personality,
             "Phone": self.phone,
         }
         self.pages = QStackedWidget()
@@ -391,6 +394,7 @@ class MainWindow(QMainWindow):
             self._show_status()
         elif name == "whatsapp":
             self.chats_page.on_progress(data)
+            self.personality.on_progress(data)
         elif name == "show_whatsapp":
             self.chats_page.find(data["query"])
             self.go("Chats")

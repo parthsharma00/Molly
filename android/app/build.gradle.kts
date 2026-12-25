@@ -24,12 +24,15 @@ android {
         }
     }
     buildFeatures { compose = true }
+    // CoreTest replays the shared conversations on the device, where the regular expressions are Android's own.
+    sourceSets { getByName("androidTest") { assets.srcDir("../../shared") } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     splits { abi { isEnable = true; reset(); include("arm64-v8a", "x86_64"); isUniversalApk = false } }
-    testOptions { unitTests.all { it.systemProperty("shared", rootDir.resolve("../shared").path) } }
+    // The shared cases are an input, so changing them runs the tests again.
+    testOptions { unitTests.all { it.systemProperty("shared", rootDir.resolve("../shared").path); it.inputs.dir(rootDir.resolve("../shared")) } }
 }
 
 kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }

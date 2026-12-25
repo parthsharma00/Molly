@@ -1,6 +1,7 @@
 package app.molly
 
 import org.json.JSONObject
+import java.time.LocalDateTime
 
 /*
  * Working out what a message means in the light of the conversation so far. No model, no storage of its own.
@@ -52,7 +53,9 @@ data class ConversationState(
 }
 
 /** [kind] is new, clarification, correction or follow_up. A [route] is certain enough to act on without the model. */
-data class Understood(var kind: String, val text: String, val app: String? = null, val route: Route? = null, val soft: Boolean = false)
+data class Understood(var kind: String, val text: String, val app: String? = null, val route: Route? = null, val soft: Boolean = false,
+                      val topic: String? = null,  // when it isn't about an app
+                      val more: List<Route> = emptyList())  // further commands in the same sentence
 
 /** One tool call as it really went. */
 data class Call(val name: String, val args: Map<String, String?>, val ok: Boolean, val message: String, val entity: Entity? = null)
@@ -110,6 +113,14 @@ private val TAIL = rx("[\\s,]*\\b(?:instead|actually|rather|please|then)\\s*$")
 private val MOVE_NAMED = rx("(?:actually[,\\s]+)?(?:change|move|push|reschedule|shift|postpone) (?:the |my )?(.+?)(?:'s)?(?: (?:task|deadline|due date|date))*" +
     "(?: back)? (?:to|until|for) (.+)")
 
+private val WHICH_ONE = rx("(?:which|what)(?: one| session)(?:s)? (?:was|is|were|did|had|has|talked|mentioned|dealt|where|that)(?: (?:it|we|i|you))?" +
+    "(?: (?:about|with|on|for|to do with|mention\\w*|have|had|talk\\w* about))* .+" +
+    "|(?:find |show me |open )?the (?:one|session) (?:about|with|on|for|where|that)(?: (?:was|is|had|talked|mentioned|about|we|i))* .+")
+// "... and remind me to ...": a second command, not more of the first one's text.
+private val SECOND_COMMAND = rx(",?\\s+and\\s+(?:then\\s+|also\\s+|please\\s+)*(?=(?:remind me|set (?:a |an )?reminder|add |create |put |mark |delete |cancel |list |show |" +
+    "what'?s |remember that |search )\\b)")
+private val TASK_WORDS = rx("\\b(?:tasks?|to-?dos?|to do|deadlines?|due|urgent|overdue|reminders?)\\b")
+
 private val ORDINALS = "first second third fourth fifth sixth seventh eighth ninth tenth".split(" ") + listOf("last", "latest", "top")
 private val PICK = rx("(?:what (?:about|was|is|happened in)|how about|tell me (?:more )?about|show(?: me)?|open|summari[sz]e|and)?\\s*(?:the |number |#)*" +
     "(?:${ORDINALS.joinToString("|")}|\\d{1,2})(?: (?:one|session|project))?(?: about| doing)?")
@@ -129,10 +140,10 @@ private val DISCONNECT = rx("(?:please )?(?:disconnect|turn off|disable|unlink)(
 private val WHICH = rx("^(?:which|how many|what) (?!is an? |are )")
 private val FIRST = rx("(?:the )?(?:first|former)(?: one)?")
 private val SECOND = rx("\\bcloud\\b|second|latter")
-private val IT_WORDS = rx("\\b(?:it|that|they|them|those|this|he|she)\\b")
+private val IT_WORDS = rx("\\b(?:it|that|they|them|those|these|this|he|she|(?:which|the|that|another) (?:one|other)s?)\\b")
 private val SPACES = Regex("\\s+")
 
-private class Reading(val state: ConversationState, val paired: Boolean) {
+private class Reading(val state: ConversationState, val paired: Boolean, val now: LocalDateTime) {
     /** A message for Claude: to Windows when paired, else say plainly that it needs Windows. */
     fun claude(kind: String, text: String, again: String = "") =
         Understood(kind, text, "claude_code", if (paired) Route(ASK_WINDOWS) else Route(reply = claudeNeedsWindows(again)))
@@ -202,10 +213,10 @@ private class Reading(val state: ConversationState, val paired: Boolean) {
     /** The message as an answer to what Molly asked for, or null if the user has moved on. */
     private fun answerPending(text: String, pending: String, args: Map<String, String>): Understood? {
         if (NO.matches(text)) return Understood("follow_up", text, route = Route(reply = "Okay, I've left it."))
-        if (route(text) != null || QUESTION.containsMatchIn(text) || (findName(text) != null && ASKS_SERVICE.containsMatchIn(text))) return null
-        if (pending == "add_task") return Understood("follow_up", text, route = taskRoute(text))
+        if (route(text, now) != null || QUESTION.containsMatchIn(text) || (findName(text) != null && ASKS_SERVICE.containsMatchIn(text))) return null
+        if (pending == "add_task") return Understood("follow_up", text, route = taskRoute(text, now))
         if (pending == "set_reminder") {
-            if (args["text"].isNullOrEmpty()) return Understood("follow_up", text, route = reminderRoute(text))
+            if (args["text"].isNullOrEmpty()) return Understood("follow_up", text, route = reminderRoute(text, now))
             if (timeIn(text)) return Understood("follow_up", text, route = Route("set_reminder", args + ("when" to stripLead(text).first)))
             return Understood("follow_up", text, route = Route(
                 reply = "I didn't catch a time in that. When should I remind you? For example, \"tomorrow at 9am\".", pending = pending to args))
@@ -220,7 +231,7 @@ private class Reading(val state: ConversationState, val paired: Boolean) {
         if (entity.kind == "claude") {
             // Windows holds the list, the runs and any question it asked, so it reads these itself.
             val answers = state.turn == state.entityTurn  // a bare yes or no only counts straight away
-            val theirs = listOf(PICK, STATUS, MORE, DELETE, REVIEW, TELL).any { it.matches(text) } || answers && (YES.matches(text) || NO.matches(text))
+            val theirs = listOf(PICK, WHICH_ONE, STATUS, MORE, DELETE, REVIEW, TELL).any { it.matches(text) } || answers && (YES.matches(text) || NO.matches(text))
             return if (theirs) claude("follow_up", text) else null
         }
         fun go(tool: String, vararg args: Pair<String, String>) = Understood("follow_up", text, route = Route(tool, args.toMap()))
@@ -242,7 +253,13 @@ private class Reading(val state: ConversationState, val paired: Boolean) {
 
     /** A request that stands on its own once names are right. */
     fun request(text: String, app: String? = null, again: String = ""): Understood {
-        route(text)?.let { return Understood("new", text, if (it.tool == "search_whatsapp") "whatsapp" else null, it) }
+        val parts = text.split(SECOND_COMMAND)
+        if (parts.size > 1) {
+            val routes = parts.map { route(it, now) }
+            if (routes.all { it?.tool != null }) return Understood("new", text, route = routes[0], more = routes.drop(1).map { it!! })
+            return Understood("new", text, app)  // two requests, and not both are plain commands
+        }
+        route(text, now)?.let { return Understood("new", text, if (it.tool == "search_whatsapp") "whatsapp" else null, it) }
         if (ADD_BARE.matches(text))
             return Understood("new", text, route = Route(reply = "What should the task be? You can include when it's due.", pending = "add_task" to emptyMap()))
         MOVE_NAMED.matchEntire(text)?.let { m ->
@@ -259,12 +276,14 @@ private class Reading(val state: ConversationState, val paired: Boolean) {
         if (app != null && !isClaude && (app == "whatsapp" || app in PLANNED) && ASKS_SERVICE.containsMatchIn(text))
             return Understood("new", text, app, Route(reply = explain(app, again)))
         val short = (text.split(SPACES).filter { it.isNotEmpty() }.size <= 4 && !QUESTION.containsMatchIn(text)) || IT_WORDS.containsMatchIn(text)
-        return Understood(if (state.topic != null && short && app == null) "follow_up" else "new", text, app)
+        val topic = if (app == null && TASK_WORDS.containsMatchIn(text)) "tasks" else null
+        return Understood(if (state.topic != null && short && app == null) "follow_up" else "new", text, app, topic = topic)
     }
 }
 
 /** [paired]: whether there is a Windows computer to hand Claude Code requests to. */
-fun understand(text: String, state: ConversationState, paired: Boolean): Understood = Reading(state, paired).understand(text)
+fun understand(text: String, state: ConversationState, paired: Boolean, now: LocalDateTime = LocalDateTime.now()): Understood =
+    Reading(state, paired, now).understand(text)
 
 private fun stripLead(input: String): Pair<String, Boolean> {
     var text = input
@@ -293,7 +312,7 @@ fun settle(state: ConversationState, u: Understood, original: String, calls: Lis
     }
     state.question = null
 
-    var topic = u.app
+    var topic = u.app ?: u.topic
     for (call in calls) {
         if (!call.ok) continue
         state.lastToolResult = call.message.take(500)

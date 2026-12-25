@@ -184,6 +184,31 @@ fun strictWhen(text: String): When {
     return found
 }
 
+/**
+ * [given], the time as the model wrote it, checked against what the user said in [text]. The model is told to copy the
+ * user's words. When it works out a date itself it is often wrong, so a date that matches nothing the user said is
+ * replaced by their own words, or refused if they gave several. A port of users_time in molly/tools.py.
+ */
+fun usersTime(given: String, text: String, now: LocalDateTime = LocalDateTime.now()): String {
+    var whenText = given
+    val (repeat, bare) = parseRepeat(whenText)
+    if (repeat != null && parseRepeat(text).first == null) whenText = bare.trim()  // it added "every day" by itself
+    if (text.lowercase().contains(whenText.lowercase())) return whenText
+    val said = mutableListOf<When>()
+    var rest = parseRepeat(text).second
+    for (i in 1..5) {
+        val found = parseWhen(rest, now) ?: break
+        if (said.none { it.at == found.at }) said.add(found)  // "Wednesday 30 December" names one day twice
+        rest = found.rest
+    }
+    val meant = parseWhen(parseRepeat(whenText).second, now)
+    // It matches, or the time was mentioned earlier in the conversation.
+    if (said.isEmpty() || meant != null && said.any { it.at == meant.at && it.hasTime == meant.hasTime }) return whenText
+    if (said.size > 1) throw ToolError("'$whenText' doesn't match any of the times the user mentioned. Copy their exact words.")
+    val own = said[0].at.format(DateTimeFormatter.ofPattern(if (said[0].hasTime) "yyyy-MM-dd'T'HH:mm" else "yyyy-MM-dd"))
+    return if (repeat != null && parseRepeat(whenText).first != null) "$repeat $own" else own
+}
+
 /** The one row matching [text]. Never guesses between several. */
 private fun find(rows: List<Row>, key: String, text: String, what: String): Row {
     rows.firstOrNull { it["id"] == text }?.let { return it }

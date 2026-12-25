@@ -70,7 +70,9 @@ class Assistant(private val store: Store, private val control: Control, private 
             }
             if (route != null) {
                 val result = act(calls, route.tool!!, route.args, token, source)
-                if (result.ok || !u.soft) return reply(chat, result.message, source, token)
+                var message = result.message
+                if (result.ok) for (next in u.more) message += "\n" + act(calls, next.tool!!, next.args, token, source).message  // "add milk and remind me to call Sam"
+                if (result.ok || !u.soft) return reply(chat, message, source, token)
                 calls.clear()
             }
             ask(chat, messageId, text, u, state, calls, source, token)
@@ -158,6 +160,17 @@ class Assistant(private val store: Store, private val control: Control, private 
         }
     }
 
+    /** The open tasks and reminders, which the model is always told about. */
+    private fun agenda(): String {
+        val tasks = store.tasks()
+        val reminders = store.reminders()
+        val lines = mutableListOf(if (tasks.isEmpty()) "They have no open tasks."
+            else "Open tasks${if (tasks.size > AGENDA) " ($AGENDA of ${tasks.size}, soonest first)" else ""}:")
+        tasks.take(AGENDA).forEach { lines.add("- ${describeTask(it)}") }
+        if (reminders.isNotEmpty()) { lines.add("Reminders:"); reminders.take(AGENDA).forEach { lines.add("- ${describeReminder(it)}") } }
+        return lines.joinToString("\n")
+    }
+
     /** True for a request only Windows can answer, so the phone doesn't offer to. */
     fun needsWindows(messageId: String) = store.meta("claude:$messageId") != null
 
@@ -187,12 +200,15 @@ class Assistant(private val store: Store, private val control: Control, private 
         }.takeLast(6).dropWhile { it.first != "user" }
         val facts = store.memories().takeLast(20).joinToString("") { "\n- ${it["text"]}" }
         val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy, h:mm a", Locale.ENGLISH))
+        val agenda = agenda()
         fun system(canAct: Boolean) = "You are Molly, the user's personal assistant, running on their phone with no internet access. It is $now. " +
             "Reply in plain, friendly, short sentences. " +
             (if (canAct) "To add, change or finish a task, set or move a reminder, or remember a fact, call the matching tool. To correct or move a task, use update_task. " +
                 "Never say something is saved, set or done unless a tool confirmed it. "
             else "You can only talk: you can't save, change or remember anything. If asked to, say to type a command such as \"add task buy milk\" or \"remind me to call mum at 7pm\". ") +
+            "Answer questions about their tasks and reminders from the lists below, which are up to date. " +
             "You cannot see live information, send messages or open files. For other questions, answer from your own knowledge." +
+            "\n\n$agenda" +
             (if (facts.isNotEmpty()) "\nFacts the user asked you to remember:$facts" else "") +
             (if (note.isNotEmpty()) "\n$note" else "")
 
@@ -202,13 +218,16 @@ class Assistant(private val store: Store, private val control: Control, private 
         fun done() = calls.filter { it.ok && actions.tools[it.name]?.readOnly == false }.map { it.name }.toSet()
         val answer = llm.chat(::system, earlier, question, offered, { name, args ->
             val tool = offered.find { it.name == name }
-            when {
-                name in REMOVERS && !mayRemove -> Actions.Result(false, "Not done: the user did not ask to remove anything. " +
-                    "If they are correcting or moving something, use update_task or update_reminder.")
-                tool == null -> Actions.Result(false, "There is no tool called $name.")
-                !tool.readOnly && calls.any { it.ok && it.name == name && it.args == args } -> Actions.Result(true, "Already done in this turn. Do not repeat it.")
-                else -> act(calls, name, args, token, source)
-            }
+            // Recorded as a failed call, so the history shows what was tried.
+            fun refuse(why: String) = Actions.Result(false, why).also { calls.add(Call(name, args, false, why)) }
+            if (name in REMOVERS && !mayRemove) refuse("Not done, because the user did not ask to remove anything. If they have finished or already got it, " +
+                "use complete_task. If they are correcting or moving it, use update_task or update_reminder.")
+            else if (tool == null) refuse("There is no tool called $name.")
+            else try {
+                val checked = args["when"]?.let { args + ("when" to usersTime(it, question)) } ?: args
+                if (!tool.readOnly && calls.any { it.ok && it.name == name && it.args == checked }) Actions.Result(true, "Already done in this turn. Do not repeat it.")
+                else act(calls, name, checked, token, source)
+            } catch (e: ToolError) { refuse(e.message!!) }
         }, untrue = { claimsAction(it, done()) }, mayFinish = !MORE_TO_DO.containsMatchIn(question)) { if (!token.cancelled) writing.value = it }
         token.check()
         var text = answer.text.ifEmpty { calls.filter { it.ok }.joinToString("\n") { it.message }.ifEmpty { "I don't have an answer for that." } }
@@ -255,6 +274,10 @@ private const val DID = "(?:set|added|saved|noted|marked|recorded|created|schedu
 private const val WILL = "(?:set|add|save|note|mark|remind|remember|track|keep track|keep (?:that|this|it) in mind|nudge|ping|cancel|delete|remove|make (?:a note|sure))"
 private fun rx(pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE)
 private val CLAIM = rx("\\bI(?:'ve| have)?(?: now| also| just)? $DID\\b|\\bI(?:'ll| will)(?: now| also)? $WILL\\b|\\b(?:is|been|are) (?:now )?$DID\\b")
+// A model that has seen "Added task: X" in the conversation may just write it, instead of doing it.
+private val ECHO = rx("^\\W*(?:(?:added|updated|completed|deleted|removed|cancell?ed|changed|moved|renamed|saved|marked|created|finished)" +
+    "(?: the| your| a| an)? (?:task|reminder|to-?do|memory|fact)s?\\b|(?:task|reminder)s? (?:added|updated|completed|deleted|removed|set|changed|cancell?ed|created)\\b|forgotten:)")
+private const val AGENDA = 12  // tasks and reminders the model is always told about
 // Claims only particular tools can make true. The phone has none of them.
 private val OUTSIDE = rx("\\bI(?:'ve| have)? (?:now |also |just )?(?:sent|emailed|messaged|posted|submitted|booked|paid|called|uploaded)\\b" +
     "|\\b(?:has|have) been (?:sent|submitted|posted|booked|paid|uploaded)\\b")
@@ -266,7 +289,7 @@ private val ENDS_SESSION = setOf("start_claude_work", "continue_claude_work", "r
 fun claimsAction(text: String, done: Set<String> = emptySet()): Boolean {
     val opening = text.trim().take(160).replace('\u2019', '\'')
     if (OUTSIDE.containsMatchIn(opening) || SESSION.containsMatchIn(opening) && done.none { it in ENDS_SESSION }) return true
-    return done.isEmpty() && CLAIM.containsMatchIn(opening)
+    return done.isEmpty() && (CLAIM.containsMatchIn(opening) || ECHO.containsMatchIn(opening))
 }
 
 // Small models sometimes delete something the user only wanted to change.

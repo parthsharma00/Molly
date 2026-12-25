@@ -311,7 +311,7 @@ def test_picking_a_session_by_what_it_was_about(talk):
 # Services
 def test_services_report_their_real_state(talk):
     t = talk({"content": "Blackboard software."})
-    assert "hasn't been built yet" in t("what's new on e dimension?")
+    assert "isn't connected yet" in t("what's new on e dimension?")
     assert "hasn't been built yet" in t("what about telegram")
     assert "No chats have been imported yet" in t("read my whatsapp messages")
     assert "not built yet" in t.a.services.lines() and "not configured" in t.a.services.lines()
@@ -463,3 +463,17 @@ def test_nothing_that_bills_an_api_is_passed_on(monkeypatch):
         monkeypatch.setenv(key, "x")
     env = clean_environment()
     assert "PATH" in {k.upper() for k in env} and not {"ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDECODE"} & set(env)
+
+
+def test_school_answers_and_adding_to_a_calendar(talk, monkeypatch):
+    t = talk({"content": "", "tool_calls": [{"function": {"name": "add_event", "arguments": {"title": "Lunch", "when": "tomorrow at 1pm"}}}]},
+             {"content": "I can't change your calendar yet."})
+    t.store.create("task", title="Lab report", due=datetime.now().date().isoformat())
+    assert "- Lab report (due today)" in t("What is due this week?")
+    assert t("mark it as done") == "Completed task: Lab report"
+    assert "No school service is connected" in t("Did any deadline change?")
+    ask = "add lunch to my calendar tomorrow at 1pm"
+    assert "isn't connected yet" in t(ask) and not t.a.llm.seen
+    monkeypatch.setattr(t.a.checks.sources["calendar"], "ready", lambda: True)  # a link that can only be read
+    t(ask)
+    assert t.turn(ask)["action"] == "add_event" and t.turn(ask)["ok"] == 0

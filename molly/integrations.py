@@ -38,6 +38,7 @@ class Integration:
     id = ""
     can = ""  # completes "I can ..." once it is available
     connect = ""  # what the user does to turn it on
+    family = ""  # the service whose tools also serve this one
     private = False  # what it returns is kept out of the prompt once the conversation has moved on
 
     @property
@@ -92,12 +93,15 @@ class Registry:
         """The service named, or else the first available one that is certain what text asks for."""
         named = self.get(app)
         for i in [named] if named else self.all.values():
-            if (named or i.status().state is State.AVAILABLE) and (route := i.match(text, bool(named))):
+            if i.status().state is State.AVAILABLE and (route := i.match(text, bool(named))):
                 return i.id, route
         return None
 
     def topic(self, text: str) -> str | None:
         return next((i.id for i in self.all.values() if i.about(text)), None)
+
+    def family(self, topics: set[str]) -> set[str]:
+        return topics | {self.all[t].family for t in topics if t in self.all and self.all[t].family}
 
     def private(self) -> set[str]:
         return {i.id for i in self.all.values() if i.private}
@@ -139,9 +143,5 @@ class Registry:
 
 def planned() -> list[Integration]:
     return [
-        Planned("edimension", "check eDimension for assignments and announcements"),
-        Planned("myportal", "check MyPortal for notices and schedules"),
-        Planned("email", "read your email"),
-        Planned("calendar", "read or change your calendar"),
         Planned("telegram", "read or send Telegram messages"),
     ]

@@ -7,7 +7,7 @@ import queue
 import re
 import threading
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Callable, Protocol
 
 from . import conversation, names, router
@@ -22,7 +22,7 @@ from .llm import ModelUnavailable, Ollama
 from .persona import Persona
 from .scheduler import Scheduler
 from .school import School
-from .store import Store, parse_iso
+from .store import Store, iso, parse_iso
 from .tools import Actions, ToolError, describe_reminder, describe_task, local_tools, users_time
 from .when import clock
 
@@ -133,6 +133,7 @@ class Assistant:
         self.business = Business(store, config, self.checks)
         self.services = Registry([self.claude, WhatsAppChats(store), *self.school.services(), *self.business.services(), *planned()])
         self.actions = Actions(store, self.control, local_tools(store) + self.services.tools() + self.claude.switches())
+        self.actions.tools["today"].run = self.school.today
         self.scheduler = Scheduler(store, self.control, self._on_reminder)
         self.conversation_id = store.latest_conversation() or self._create_conversation()
         self._jobs: queue.Queue[Job | dict[str, Any] | None] = queue.Queue()  # a dict is finished Claude work to announce
@@ -284,6 +285,7 @@ class Assistant:
         correction: list[dict[str, Any]] = []  # shown to the model only until it acts, and never kept
         turn: list[dict[str, Any]] = [{"role": "user", "content": u.text}]
         topics = {t for t in (u.app, u.topic, None if u.kind == "new" else state.current_topic) if t} | ({"claude_code"} if u.app == "claude" else set())
+        topics = self.services.family(topics)
         context = self._load_context(job, topics)
         note = self._note(u, state)
 
@@ -403,7 +405,7 @@ class Assistant:
             if row["role"] == "user" or not blocks:
                 blocks.append([])
                 turn = turns.get(row["id"])
-            about = "claude_code" if row["source"] == "claude" else turn and turn["topic"]
+            about = {"claude": "claude_code", "briefing": "school"}.get(row["source"]) or turn and turn["topic"]
             hidden = about in self.services.private() and about not in topics
             if row["role"] == "user":
                 blocks[-1].append({"role": "user", "content": turn["resolved"] if turn else row["text"]})
@@ -460,6 +462,22 @@ class Assistant:
         state.entity_turn, state.items, state.last_tool_result = state.turn, [], text[:500]
         state.current_topic = state.current_topic or "claude_code"
         self.store.save_state(run["conversation_id"], state.dump())
+        self.emit("changed", {})
+
+    # Every day
+    def start_daily(self) -> None:
+        self.checks.add_daily("briefing", lambda: self.config.briefing_at, lambda: self._daily("Your morning briefing", self._briefing()))
+        self.checks.add_daily("review", lambda: self.config.review_at, lambda: self._daily("Your evening review", self.school.review()))
+
+    def _briefing(self) -> str:
+        waiting = len(self.actions.pending())
+        return self.school.briefing([
+            *(f"Claude Code: {describe_run(r).splitlines()[0]}" for r in self.claude.runner.runs(5) if r["finished_at"] and r["finished_at"] > iso(datetime.now().astimezone() - timedelta(hours=14))),
+            *self.business.daily_lines(), *([f"{waiting} thing{'s are' if waiting != 1 else ' is'} waiting for your approval."] if waiting else [])])
+
+    def _daily(self, title: str, text: str) -> None:
+        self._save("assistant", f"**{title}**\n\n{text}", "briefing", self.conversation_id)
+        self.emit("notice_item", {"title": title, "detail": " ".join(text.replace("*", "").split())[:200], "link": "", "source": ""})
         self.emit("changed", {})
 
     # Stop and reminders

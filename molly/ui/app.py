@@ -91,6 +91,7 @@ class MainWindow(QMainWindow):
 
     def start(self) -> None:
         self.speaker.start()
+        self.assistant.start_daily()
         self.assistant.start()
         self.voice.start()
         if not self.hotkey.set(self.config.command_key):

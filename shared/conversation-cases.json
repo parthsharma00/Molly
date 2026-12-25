@@ -1328,7 +1328,7 @@
 "text": "what's new on eDimension",
 "tool": null,
 "args": {},
-"reply": "My eDimension connection hasn't been built yet, so I can't check eDimension for assignments and announcements.",
+"reply": "I can show eDimension deadlines from its calendar link once it's turned on, but it isn't connected yet. Paste eDimension's calendar link on the School page.",
 "topic": "edimension",
 "pending": null,
 "more": []
@@ -1385,7 +1385,7 @@
 "text": "any new Email",
 "tool": null,
 "args": {},
-"reply": "My Email connection hasn't been built yet, so I can't read your email.",
+"reply": "I can read school email, without sending or changing any once it's turned on, but it isn't connected yet. Set it up on the School page.",
 "topic": "email",
 "pending": null,
 "more": []

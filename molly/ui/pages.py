@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 
 from ..assistant import Assistant
 from ..router import _reminder, _task
+from ..school import describe_event
 from ..store import parse_iso
 from ..tools import today_view
 from ..voice.audio import LOUD_DB, decibels, meter
@@ -488,11 +489,16 @@ class TodayPage(TaskListPage):
         self.date.setText(f"{now:%A}, {now.day} {now:%B %Y}")
         view = today_view(self.store)
         self.list.clear()
+        events = self.assistant.school.events(now.date(), now.date())
+        if events:
+            self.list.add(label("In your calendar", "section"))
+            for event in events:
+                self.list.add(label(describe_event(event), wrap=True))
         self.fill("Overdue", view["overdue"], TaskRow)
         self.fill("Due today", view["today"], TaskRow)
         self.fill("Reminders today", view["reminders"], ReminderRow)
         self.fill("Next 7 days", view["upcoming"], TaskRow)
-        if not any(view.values()):
+        if not any(view.values()) and not events:
             undated = len(self.store.tasks())
             extra = f" You have {undated} open task{'s' if undated != 1 else ''} without a date this week." if undated else ""
             self.list.add(label("Nothing is due today or in the next 7 days." + extra, "dim", wrap=True))

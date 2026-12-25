@@ -66,6 +66,9 @@ class Source:
         """What the source shows now. Raises SourceProblem. Call token.check() between slow steps."""
         raise NotImplementedError
 
+    def seen(self, changes: list[Change]) -> None:
+        """Called after every check that found changes, the first one included."""
+
     def announce(self, changes: list[Change]) -> list[tuple[str, str, str]]:
         """(title, detail, link) for each change worth a notification. Everything else just waits on its page."""
         return []
@@ -190,6 +193,8 @@ class Checks:
             first = not before["last_success"]
             changes = self._compare(source, items)
             self._save(id, last_try=now_iso(), last_success=now_iso(), problem="", failures=0)
+        if changes:
+            source.seen(changes)
         if first:  # everything is new the first time, which is not news
             if items:
                 self.tell(id, f"{source.label} is connected", f"I found {len(items)} item{'s' if len(items) != 1 else ''}. From now on I'll tell you what changes.")
@@ -199,7 +204,11 @@ class Checks:
         self.emit("changed", {})
         return changes
 
-    def _compare(self, source: Source, items: list[Item]) -> list[Change]:
+    def put(self, id: str, item: Item) -> None:
+        """Store something Molly has just changed there herself, so that the next check doesn't report it as news."""
+        self._compare(self.sources[id], [item], partial=True)
+
+    def _compare(self, source: Source, items: list[Item], partial: bool = False) -> list[Change]:
         now, changes = now_iso(), []
         with self.store.transaction():
             known = {r["id"]: r for r in self.store.query("SELECT * FROM source_item WHERE source=?", (source.id,))}
@@ -221,7 +230,7 @@ class Checks:
                                       [*values.values(), source.id, item.id])
                 if fields:
                     changes.append(Change("changed", self.item(source.id, item.id), fields))
-            for id, old in known.items() if source.complete else ():
+            for id, old in known.items() if source.complete and not partial else ():
                 if not old["gone_at"]:
                     self.store.db.execute("UPDATE source_item SET gone_at=? WHERE source=? AND id=?", (now, source.id, id))
                     changes.append(Change("gone", self.item(source.id, id)))

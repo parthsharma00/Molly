@@ -64,6 +64,14 @@ class Config:
     school_server: str = ""  # imap only
     school_domains: str = ""  # comma separated; mail from these counts as school mail
     # Business
+    meta_account: str = ""  # digits of the ad account id. Its token is in Windows Credential Manager, not here
+    meta_changes: bool = False  # let Molly ask to change ad spending; every change still needs approval
+    sheet_file: str = ""  # an .xlsx or .csv file, only ever read
+    sheet_tab: str = ""  # empty means the first one
+    sheet_date: str = ""  # column headings. Empty means Molly's guess, "-" means there is none
+    sheet_amount: str = ""
+    sheet_product: str = ""
+    sheet_order: str = ""
     # Claude Code. Both are off until the user turns them on
     claude_history: bool = False  # read the sessions stored on this computer
     claude_work: bool = False  # start sessions, using the Claude subscription's limits

@@ -1,12 +1,17 @@
 """Builds the real window without showing it, and opens every page with some data in place."""
 import os
 import time
+import zipfile
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QMessageBox  # noqa: E402
+
+from made_up import instagram_zip  # noqa: E402
+from test_instagram import FILES, THREADS  # noqa: E402
+from test_persona import chat_of  # noqa: E402
 
 from molly.config import Config  # noqa: E402
 from molly.store import Store  # noqa: E402
@@ -79,3 +84,139 @@ def test_finished_claude_work_shows_in_chat_and_on_its_page(window, app):
     assert "Built it." in said()[-1]
     window.go("Claude")
     window.assistant.close()
+
+
+def settle(window, app):
+    """Wait for background work on the chats, and for its last event to arrive."""
+    end = time.time() + 10
+    while time.time() < end and (window.whatsapp.busy or window.chats_page.stop_button.isVisibleTo(window.chats_page)):
+        app.processEvents()
+        time.sleep(0.005)
+    for _ in range(3):
+        app.processEvents()
+
+
+def words(page):
+    from PySide6.QtWidgets import QLabel
+    for _ in range(3):
+        QApplication.processEvents()
+    return " ".join(w.text() for w in page.list.findChildren(QLabel) if w.isVisibleTo(page))
+
+
+def test_choosing_conversations_and_deleting_on_the_chats_page(window, app, tmp_path, monkeypatch):
+    monkeypatch.setattr(window, "_hear_note", None)
+    page = window.chats_page
+    window.whatsapp._hear = lambda path, token: 1 / 0
+    window.show(), window.go("Chats")
+    page.start(str(instagram_zip(tmp_path / "e.zip", THREADS, files=FILES)))
+    settle(window, app)
+    boxes = [b for b in page.list.findChildren(QCheckBox) if not b.isHidden()]
+    assert [b.text() for b in boxes] == ["Mei Lin", "Jonas Quokka"] and not page.import_button.isEnabled()
+    boxes[0].click()
+    assert page.import_button.text() == "Import 1 conversation"
+    page._import_ticked()
+    settle(window, app)
+    assert [r["chat"] for r in window.whatsapp.imports()] == ["Mei Lin"]
+    for view in range(4):
+        page.show_view(view)
+        app.processEvents()
+    page.show_view(2)
+    assert "1 image skipped" in words(page)
+    window._on_event("show_whatsapp", {"query": "lantern"})
+    page.refresh()
+    assert window.pages.currentWidget() is page and "lantern" in words(page)
+    assert "See the Chats page" in window._search_whatsapp("phone", "lantern")
+    page.search.clear()
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    page._typing.stop()
+    page._delete(None)
+    settle(window, app)
+    assert not window.whatsapp.imports() and not page.learned.isVisibleTo(page)
+    window.hide()
+
+
+def test_personality_page_from_permission_to_deletion(window, app, tmp_path, monkeypatch):
+    path = tmp_path / "w.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("WhatsApp Chat with Mei.txt", chat_of())
+        z.writestr("PTT-20261225-WA0001.opus", b"x")
+    window.whatsapp._hear = lambda path, token: 1 / 0
+    window.whatsapp.import_export(path, window.assistant.control.token())
+    page, persona = window.personality, window.assistant.persona
+    window.show(), window.go("Personality")
+    page.show_view(2)
+    assert "off until you confirm" in words(page)
+    page.show_view(0)
+    page.agreed.click()
+    app.processEvents()
+    pick = [c for c in page.list.findChildren(QComboBox) if not c.isHidden()][0]
+    pick.setCurrentIndex(pick.findData("Mei"))
+    pick.activated.emit(pick.currentIndex())
+    app.processEvents()
+    assert persona.permission and persona.chats()[0]["molly"] == "Mei" and "Voice notes (1)" == page.tabs[1].text()
+    page.show_view(1)
+    page._decide(persona.notes(False)[0]["id"], "molly")
+    words(page)
+    assert "(1)" in " ".join(b.text() for b in page.list.findChildren(type(page.tabs[0])) if "Transcribe" in b.text() and b.isVisibleTo(page))
+    page.show_view(2)
+    from molly.ui.personality import learn
+    page._begin(learn(window.whatsapp, persona))
+    settle(window, app)
+    assert page.preview.text() == persona.text("casual")
+    page.fields["tone"].setText("Very dry")
+    page.fields["tone"].setModified(True)
+    page._edit("tone", page.fields["tone"])
+    app.processEvents()
+    assert "Tone: Very dry." in page.preview.text() and "Changed by you" in words(page)
+    page.own.setText("quite so")
+    page._add_own()
+    app.processEvents()
+    assert "quite so" in page.preview.text()
+    page._show_style("work")
+    app.processEvents()
+    assert page.preview.text() == persona.text("work")
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    window.go("Chats")
+    window.chats_page._delete(None)
+    settle(window, app)
+    assert window.chats_page.learned.isVisibleTo(window.chats_page) and persona.profile
+    window.go("Personality")
+    page.show_view(3)
+    assert "only her voice" in words(page)
+    page._delete()
+    app.processEvents()
+    assert persona.profile is None
+    window.hide()
+
+
+def test_choosing_a_voice_clip(window, app, tmp_path, monkeypatch):
+    from molly import reference
+    from molly.ui.personality import ClipDialog
+    from molly.voice import clone
+    from test_persona import NOTE_CHAT, NOTES, speech
+    with zipfile.ZipFile(tmp_path / "w.zip", "w") as z:
+        z.writestr("WhatsApp Chat with Mei.txt", NOTE_CHAT)
+        for name, data in NOTES.items():
+            z.writestr(name, data)
+    monkeypatch.setattr(reference, "read_file", lambda path, rate, limit: speech(12, rate)[:int(limit * rate)])
+    window.whatsapp.import_export(tmp_path / "w.zip", window.assistant.control.token())
+    page, persona = window.personality, window.assistant.persona
+    persona.choose(persona.chats()[0]["id"], "Mei"), persona.permit(True)
+    window.show(), window.go("Personality")
+    page.show_view(3)
+    page._judge()
+    settle(window, app)
+    assert "12 seconds. Clear" in words(page)
+    dialog = ClipDialog(page, reference.candidates(persona)[0])
+    dialog._save()
+    assert "Write down" in dialog.problem.text() and clone.saved_voice() is None
+    dialog.words.setPlainText("What she says"), dialog.start.setValue(2)
+    dialog._save()
+    assert clone.saved_voice()["text"] == "What she says"
+    window.config.voice = "custom"
+    page._permit(False)
+    assert window.config.voice == window.config.fallback_voice and "Voice reference" in words(page)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    page._delete_voice()
+    assert clone.saved_voice() is None
+    window.hide()

@@ -91,22 +91,37 @@ To report a problem, run this in the Molly folder, speak when asked, and paste t
 
 The **Phone** page connects the Android app. It is off until you tick it. Tasks, reminders, chats, memories and activity then stay the same on both devices, and each keeps working without the other. If you change the same thing on both, the page shows both versions and lets you choose. See [connecting the devices](docs/SYNC.md).
 
-## WhatsApp chats
+## Chats
 
-Molly reads the files WhatsApp itself exports. She does not connect to WhatsApp or need your account.
+Molly reads the files WhatsApp and Instagram themselves export. She does not connect to either or need your accounts.
 
 1. In WhatsApp on your phone, open a chat, then **⋮ > More > Export chat > Include media**. Save it and move the ZIP to this laptop.
-2. In Molly, open **WhatsApp** and choose the ZIP, or the folder you extracted it to.
+   For Instagram, export your information with Messages included, as HTML or JSON.
+2. In Molly, open **Chats** and choose the ZIP, or the folder you extracted it to. An Instagram export holds every conversation, so tick the ones to import. Nothing from the others is kept.
 3. Voice notes are turned into text on this laptop. You can keep using Molly meanwhile.
 
 The page shows progress, missing attachments, transcripts, and messages that sound like a task or promise. Nothing becomes a task until you press **Add task**, and each suggestion links back to its message. Search covers messages and voice notes together.
 
+- **Photos, videos and stickers are skipped** unless you tick the box to copy them.
+- **Deleting removes everything.** Delete one import, or all of them, with files, transcripts and suggestions. Copies in `data/backups` stay until you delete them or they are replaced.
 - **Importing again is safe.** Messages already here are skipped, so you can export the same chat every few weeks.
 - **Uncertain matches are marked**, for example when the date order is unclear or a file isn't named in the chat.
 - **Chats stay on this laptop.** They never sync to the phone and are never given to the language model. If you ask from the phone, it only hears how many matches there are.
 - **Exports have limits.** WhatsApp caps how much one export holds, and leaves out media that was deleted from the phone.
 
-To try it, import the two made-up exports in `samples/`, which overlap on purpose.
+To try it, import the made-up exports in `samples/`. The two WhatsApp ones overlap on purpose, and so do the two Instagram ones.
+
+## Personality
+
+Molly can write the way the person she is named after writes, if that person has agreed.
+
+1. Import chats with her, then open **Personality**. Confirm that she has agreed, and pick which person she is in each chat.
+2. Under **Voice notes**, decide about recordings whose sender is uncertain. Undecided ones are never used.
+3. Under **Style**, press **Learn her style**. Edit any line, tick the expressions Molly may use, and read exactly what the language model is told. Casual chat, work and motivation each have their own version.
+
+4. Under **Voice**, pick one clear voice note, trim it and correct its words. It becomes the recording for the [custom voice](#custom-voice). It must contain only her voice.
+
+Molly counts habits, such as message length and punctuation, and keeps the numbers rather than the messages. She stays an AI assistant, never claims to be that person, and never mentions the chats. Learning again keeps your changes.
 
 ## Custom voice
 
@@ -168,7 +183,9 @@ Alt held → faster-whisper ──────┤
 | `molly/assistant.py`, `molly/scheduler.py` | Run requests and reminders |
 | `molly/store.py`, `molly/sync.py` | Database, and merging changes from both devices |
 | `molly/link.py` | The phone server: pairing, encryption, syncing |
-| `molly/whatsapp.py`, `molly/ui/connect.py` | WhatsApp imports, and the WhatsApp and Phone pages |
+| `molly/whatsapp.py`, `molly/ui/connect.py` | Chat imports, and the Chats and Phone pages |
+| `molly/exports.py`, `molly/instagram.py` | Open exports as streams, and read Instagram's HTML and JSON |
+| `molly/persona.py`, `molly/habits.py`, `molly/reference.py`, `molly/ui/personality.py` | The learned writing style, its permission, and its page |
 | `android/` | The phone app, in Kotlin and Jetpack Compose |
 | `shared/` | The [sync format](docs/SYNC.md) and test cases both apps must pass |
 | `molly/voice/` | Push to talk, microphone, speech recognition, spoken replies |

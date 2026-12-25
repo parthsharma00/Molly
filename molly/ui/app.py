@@ -28,9 +28,10 @@ from ..voice.tts import Speaker
 from ..whatsapp import NOTE_LIMIT_S, Transcript, WhatsApp
 from . import theme
 from .claude import ClaudePage
-from .connect import PhonePage, WhatsAppPage
+from .connect import ChatsPage, PhonePage
 from .overlay import CommandBox, GlobalHotkey, Overlay, OverlayDirector
 from .pages import ActivityPage, ChatPage, MemoryPage, Page, ScrollList, TasksPage, TodayPage, button, label
+from .personality import PersonalityPage
 from .settings import SettingsDialog
 
 log = logging.getLogger(__name__)
@@ -66,7 +67,7 @@ class MainWindow(QMainWindow):
         self.voice = VoiceController(self.assistant, config, self.speaker, emit)
         self.whatsapp = WhatsApp(store, data_dir() / "whatsapp", self.assistant.control, emit, self._hear_note)
         self.assistant.actions.add(Tool(
-            "search_whatsapp", "Search the WhatsApp chats and voice notes the user imported. Results open on screen.",
+            "search_whatsapp", "Search the WhatsApp and Instagram chats and voice notes the user imported. Results open on screen.",
             self._search_whatsapp, {"query": "A few keywords"}, ("query",), read_only=True))
         self._model_problem: str | None = None  # None until the first check
         self.link = Link(store, data_dir() / "sync", emit, lambda: {
@@ -111,7 +112,8 @@ class MainWindow(QMainWindow):
         brand.setContentsMargins(12, 0, 0, 12)
         nav.addWidget(brand)
         self.chat, self.today = ChatPage(self.assistant), TodayPage(self.assistant)
-        self.whatsapp_page = WhatsAppPage(self.assistant, self.whatsapp)
+        self.chats_page = ChatsPage(self.assistant, self.whatsapp)
+        self.personality = PersonalityPage(self.assistant, self.whatsapp, self.speaker)
         self.phone = PhonePage(self.assistant, self.link, self.set_phone_sync)
         # Every page, in order. The name is what the button says and what go() takes.
         self.by_name: dict[str, Page] = {
@@ -121,7 +123,8 @@ class MainWindow(QMainWindow):
             "Memory": MemoryPage(self.assistant),
             "Activity": ActivityPage(self.assistant),
             "Claude": ClaudePage(self.assistant),
-            "WhatsApp": self.whatsapp_page,
+            "Chats": self.chats_page,
+            "Personality": self.personality,
             "Phone": self.phone,
         }
         self.pages = QStackedWidget()
@@ -242,10 +245,10 @@ class MainWindow(QMainWindow):
         """The matches open on screen. Quoting them in a reply would sync them to the phone."""
         found = len(self.whatsapp.search(query))
         if not found:
-            return f"Nothing in your imported WhatsApp chats matches '{query}'."
+            return f"Nothing in your imported chats matches '{query}'."
         if source != "phone":
             self.bridge.emit_event("show_whatsapp", {"query": query})
-        return f"Found {found} match{'es' if found != 1 else ''} for '{query}'. See the WhatsApp page on Windows."
+        return f"Found {found} match{'es' if found != 1 else ''} for '{query}'. See the Chats page on Windows."
 
     def _command_key(self) -> None:
         self.command.toggle()
@@ -390,10 +393,11 @@ class MainWindow(QMainWindow):
             self._model_problem = data["problem"]
             self._show_status()
         elif name == "whatsapp":
-            self.whatsapp_page.on_progress(data)
+            self.chats_page.on_progress(data)
+            self.personality.on_progress(data)
         elif name == "show_whatsapp":
-            self.whatsapp_page.find(data["query"])
-            self.go("WhatsApp")
+            self.chats_page.find(data["query"])
+            self.go("Chats")
             self.bring_up()
         elif name == "synced":
             self.assistant.start_remote_jobs()

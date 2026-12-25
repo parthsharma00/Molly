@@ -140,16 +140,14 @@ class Connected(Integration):
         return Status(State.AVAILABLE, checks.freshness(self.id) if state["last_try"] else "The first check hasn't finished yet.")
 
     def match(self, text: str, named: bool) -> Route | None:
-        if not named or re.search(r"\b(?:add|create|move|change|book|schedule|write|draft|send|reply|how|why|connect\w*)\b", text, re.I):
+        if not named or not re.match(r"(?:what|which|show|check|list|read|open|see|look|any|anything|do|did|does|have|has|is|are|am|when|tell me)\b", text, re.I):
             return None
         route = self.school.route(text)
         if route:
             return route
         if self.id in ("calendar", "myportal"):
             return Route("agenda", {"day": _period(text) or "today"})
-        if re.search(r"\b(?:check|any|new|latest|recent|unread|show|list|what)\b", text, re.I):
-            return Route(self.tool, {})
-        return None
+        return Route(self.tool, {})
 
 
 _P = r"(?P<period>today|tomorrow|this week|next week|this month|over the (?:break|holidays?)|soon)"
@@ -478,6 +476,22 @@ class School:
             if clash:
                 raise ToolError(f"Not moved, because it would clash with {clash}. Say \"move it anyway\" or give me another time.")
         return self._saved(lambda: self.google.move(row["id"], start, start + length), "Moved")
+
+    def also_events(self, update_task: Any) -> Any:
+        """update_task, but a name that is an event leads the model to the right tool."""
+        def run(source: str, title: str, **rest: str) -> str:
+            try:
+                return update_task(source=source, title=title, **rest)
+            except ToolError:
+                rows = {r["title"].lower(): r for r in self.checks.items("source='calendar' AND starts IS NOT NULL") if _end(r) > datetime.now().astimezone()}
+                try:
+                    found = _find(list(rows.values()), "title", title, "event")
+                except ToolError:
+                    found = None
+                if not found:
+                    raise
+                raise ToolError(f"\"{found['title']}\" is a calendar event, not a task. Call move_event with title \"{found['title']}\".") from None
+        return run
 
     def _saved(self, change: Any, done: str) -> str:
         try:

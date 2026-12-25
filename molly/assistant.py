@@ -96,6 +96,14 @@ def claims_action(text: str, done: set[str] = frozenset()) -> bool:
     return not done and bool(CLAIM.search(opening) or _ECHO.search(opening))
 
 
+def _hint(text: str) -> str:
+    """The tool whose message the model wrote out instead of calling it."""
+    opening = text.strip()[:30].lower()
+    tool = next((t for start, t in (("completed task", "complete_task"), ("added task", "add_task"), ("updated task", "update_task"), ("reminder set", "set_reminder"),
+                                    ("reminder changed", "update_reminder")) if opening.startswith(start)), None)
+    return f" The tool for this is {tool}." if tool else ""
+
+
 class Voice(Protocol):
     def say(self, text: str) -> None: ...
     def cancel(self) -> None: ...
@@ -134,6 +142,7 @@ class Assistant:
         self.services = Registry([self.claude, WhatsAppChats(store), *self.school.services(), *self.business.services(), *planned()])
         self.actions = Actions(store, self.control, local_tools(store) + self.services.tools() + self.claude.switches())
         self.actions.tools["today"].run = self.school.today
+        self.actions.tools["update_task"].run = self.school.also_events(self.actions.tools["update_task"].run)
         self.scheduler = Scheduler(store, self.control, self._on_reminder)
         self.conversation_id = store.latest_conversation() or self._create_conversation()
         self._jobs: queue.Queue[Job | dict[str, Any] | None] = queue.Queue()  # a dict is finished Claude work to announce
@@ -327,7 +336,7 @@ class Assistant:
                                 "\n\nI haven't actually saved or changed anything, though. Try asking again in different words.")
                         break
                     turn.pop()
-                    correction = [reply, {"role": "system", "content": CORRECTION}]
+                    correction = [reply, {"role": "system", "content": CORRECTION + _hint(reply["content"])}]
                     shown = ""
                     if speaker:
                         speaker.buffer = ""

@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Molly sync envelope, version 1",
+  "type": "object",
+  "required": ["format", "version", "device_id", "cursor", "has_more", "records"],
+  "properties": {
+    "format": {"const": "molly.sync"},
+    "version": {"const": 1},
+    "device_id": {"type": "string", "minLength": 1},
+    "cursor": {"type": "integer", "minimum": 0},
+    "has_more": {"type": "boolean"},
+    "records": {"type": "array", "items": {"$ref": "#/$defs/record"}}
+  },
+  "$defs": {
+    "instant": {
+      "description": "UTC with exactly three fractional digits, so string order is time order.",
+      "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "nullableInstant": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/instant"}]},
+    "nullableString": {"type": ["string", "null"]},
+    "due": {
+      "description": "Null, a whole local day, or an exact instant.",
+      "oneOf": [
+        {"type": "null"},
+        {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        {"$ref": "#/$defs/instant"}
+      ]
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entity", "id", "created_at", "updated_at", "deleted_at", "device_id", "data"],
+      "properties": {
+        "entity": {"enum": ["task", "reminder", "conversation", "message", "memory", "activity", "job", "conflict"]},
+        "id": {"type": "string", "minLength": 1},
+        "created_at": {"$ref": "#/$defs/instant"},
+        "updated_at": {"$ref": "#/$defs/instant"},
+        "deleted_at": {"$ref": "#/$defs/nullableInstant"},
+        "device_id": {"type": "string", "minLength": 1},
+        "data": {"type": "object"},
+        "base": {
+          "description": "Phone to Windows only: data plus deleted_at as both devices last agreed, or null for a record Windows has not seen.",
+          "type": ["object", "null"]
+        }
+      },
+      "allOf": [
+        {"if": {"properties": {"entity": {"const": "task"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/task"}}}},
+        {"if": {"properties": {"entity": {"const": "reminder"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/reminder"}}}},
+        {"if": {"properties": {"entity": {"const": "conversation"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/conversation"}}}},
+        {"if": {"properties": {"entity": {"const": "message"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/message"}}}},
+        {"if": {"properties": {"entity": {"const": "memory"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/memory"}}}},
+        {"if": {"properties": {"entity": {"const": "activity"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/activity"}}}},
+        {"if": {"properties": {"entity": {"const": "job"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/job"}}}},
+        {"if": {"properties": {"entity": {"const": "conflict"}}}, "then": {"properties": {"data": {"$ref": "#/$defs/conflict"}}}}
+      ]
+    },
+    "task": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "notes", "status", "due", "completed_at", "source", "source_ref", "source_time"],
+      "properties": {
+        "title": {"type": "string"}, "notes": {"type": "string"},
+        "status": {"enum": ["open", "done"]}, "due": {"$ref": "#/$defs/due"},
+        "completed_at": {"$ref": "#/$defs/nullableInstant"},
+        "source": {"type": "string", "description": "typed, voice, manual, or an integration name"},
+        "source_ref": {"$ref": "#/$defs/nullableString"},
+        "source_time": {"$ref": "#/$defs/nullableInstant"}
+      }
+    },
+    "reminder": {
+      "type": "object", "additionalProperties": false,
+      "required": ["text", "due_at", "repeat", "status", "fired_at", "task_id", "source", "source_ref", "source_time"],
+      "properties": {
+        "text": {"type": "string"}, "due_at": {"$ref": "#/$defs/instant"},
+        "repeat": {"enum": [null, "daily", "weekdays", "weekly"]},
+        "status": {"enum": ["pending", "fired"]},
+        "fired_at": {"$ref": "#/$defs/nullableInstant"}, "task_id": {"$ref": "#/$defs/nullableString"},
+        "source": {"type": "string"}, "source_ref": {"$ref": "#/$defs/nullableString"},
+        "source_time": {"$ref": "#/$defs/nullableInstant"}
+      }
+    },
+    "conversation": {
+      "type": "object", "additionalProperties": false, "required": ["title"],
+      "properties": {"title": {"type": "string"}}
+    },
+    "message": {
+      "type": "object", "additionalProperties": false, "required": ["conversation_id", "role", "text", "source"],
+      "properties": {
+        "conversation_id": {"type": "string"}, "role": {"enum": ["user", "assistant"]},
+        "text": {"type": "string"}, "source": {"type": "string"}
+      }
+    },
+    "memory": {
+      "type": "object", "additionalProperties": false, "required": ["text", "source"],
+      "properties": {"text": {"type": "string"}, "source": {"type": "string"}}
+    },
+    "activity": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "summary", "detail", "status"],
+      "properties": {
+        "kind": {"type": "string"}, "summary": {"type": "string"}, "detail": {"type": "string"},
+        "status": {"enum": ["ok", "error", "stopped", "blocked"]}
+      }
+    },
+    "job": {
+      "description": "Work one device asks another to do. It is claimed before it starts and never started twice.",
+      "type": "object", "additionalProperties": false,
+      "required": ["request", "conversation_id", "message_id", "status", "claimed_by", "claimed_at", "finished_at", "result"],
+      "properties": {
+        "request": {"type": "string"}, "conversation_id": {"type": "string"}, "message_id": {"type": "string"},
+        "status": {"enum": ["waiting", "running", "done", "failed", "cancelled"]},
+        "claimed_by": {"$ref": "#/$defs/nullableString"}, "claimed_at": {"$ref": "#/$defs/nullableInstant"},
+        "finished_at": {"$ref": "#/$defs/nullableInstant"}, "result": {"type": "string"}
+      }
+    },
+    "conflict": {
+      "description": "Two different edits to the same field. fields is JSON text: {field: {kept, other}}.",
+      "type": "object", "additionalProperties": false,
+      "required": ["record_entity", "record_id", "label", "fields", "kept_device", "other_device", "status"],
+      "properties": {
+        "record_entity": {"enum": ["task", "reminder", "memory"]}, "record_id": {"type": "string"},
+        "label": {"type": "string"}, "fields": {"type": "string"}, "kept_device": {"type": "string"},
+        "other_device": {"type": "string"}, "status": {"enum": ["open", "resolved"]}
+      }
+    }
+  }
+}

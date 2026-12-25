@@ -1,0 +1,8 @@
+PySide6-Essentials>=6.8,<7
+faster-whisper>=1.1,<2
+piper-tts>=1.9,<2
+sounddevice>=0.5,<1
+numpy>=2,<3
+comtypes>=1.4,<2
+cryptography>=45
+segno>=1.6,<2

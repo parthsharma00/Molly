@@ -2,7 +2,7 @@
 
 Every synced record has a UUID, UTC timestamps, the device that last wrote it,
 and a tombstone instead of a hard delete. Each write also appends to `changes`,
-which is the cursor the phone reads from (see sync.py). Imported WhatsApp chats
+which is the cursor the phone reads from (see sync.py). Imported chats
 are deliberately outside ENTITIES, so they never leave this computer.
 """
 from __future__ import annotations
@@ -138,9 +138,25 @@ CREATE TABLE claude_run (
   progress TEXT NOT NULL DEFAULT '', result TEXT NOT NULL DEFAULT '');
 """
 
+# Kept on this computer only: who is who in imported chats, and the writing style learned from them.
+DDL_4 = """
+ALTER TABLE wa_chat ADD COLUMN source TEXT NOT NULL DEFAULT 'whatsapp';
+ALTER TABLE wa_chat ADD COLUMN thread TEXT NOT NULL DEFAULT '';
+ALTER TABLE wa_chat ADD COLUMN molly TEXT NOT NULL DEFAULT '';  -- the participant Molly is named after
+ALTER TABLE wa_media ADD COLUMN import_id TEXT NOT NULL DEFAULT '';  -- the import its file came from
+ALTER TABLE wa_media ADD COLUMN speaker TEXT NOT NULL DEFAULT '';  -- molly or other, once the user has said
+ALTER TABLE wa_media ADD COLUMN clip TEXT NOT NULL DEFAULT '';  -- how well it would do as a voice reference
+UPDATE wa_media SET import_id=COALESCE(
+  (SELECT import_id FROM wa_message WHERE id=wa_media.message_id),
+  (SELECT id FROM wa_import WHERE chat_id=wa_media.chat_id ORDER BY started_at DESC LIMIT 1), '');
+CREATE TABLE persona (
+  id INTEGER PRIMARY KEY CHECK (id = 1), built_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1,
+  basis TEXT NOT NULL, styles TEXT NOT NULL);
+"""
+
 
 # Entry n takes a database from version n to n+1. Only ever add to the end: people have databases at every version.
-MIGRATIONS = [DDL, DDL_2, DDL_3]
+MIGRATIONS = [DDL, DDL_2, DDL_3, DDL_4]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

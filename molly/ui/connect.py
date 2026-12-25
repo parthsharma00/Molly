@@ -1,4 +1,4 @@
-"""Two pages about things outside this computer: WhatsApp imports, and the phone."""
+"""Two pages about things outside this computer: imported chats, and the phone."""
 from __future__ import annotations
 
 import io
@@ -12,14 +12,14 @@ from typing import Any
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QProgressBar, QVBoxLayout,
+    QApplication, QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QProgressBar, QVBoxLayout,
     QWidget)
 
 from ..assistant import Assistant
 from ..link import PAIRING_S, Link
 from ..store import parse_iso
 from ..sync import resolve_conflict
-from ..whatsapp import WhatsApp
+from ..whatsapp import SOURCES, WhatsApp
 from ..when import friendly
 from .pages import Page, ScrollList, button, label
 
@@ -27,7 +27,7 @@ OPENABLE = ("voice", "audio", "image", "video")
 
 
 def _local(text: str | None) -> str:
-    """A WhatsApp time, which is already local."""
+    """A chat message's time, which is already local."""
     return f"{datetime.fromisoformat(text):%d %b %Y, %H:%M}" if text else "time unknown"
 
 
@@ -68,47 +68,96 @@ class ContextDialog(QDialog):
         for m in app.message(message_id):
             body = m["text"]
             if m["kind"] == "media":
-                body = "\n".join(filter(None, [f"[{m['media_kind']}] {m['filename']}".strip(), body,
+                body = "\n".join(filter(None, [f"[{m['media_kind']}] {m['filename']}{' (skipped)' if m['state'] == 'skipped' else ''}".strip(), body,
                                                f"“{m['transcript']}”" if m["transcript"] else ""]))
             bubble = label(body, "hers" if m["id"] != message_id else "reminder", wrap=True)
-            rows.add(label(f"{m['sender'] or 'WhatsApp'}, {_local(m['sent_at'])}", "dim"))
+            rows.add(label(f"{m['sender'] or 'Sender unknown'}, {_local(m['sent_at'])}", "dim"))
             rows.add(bubble)
         box = QVBoxLayout(self)
         box.addWidget(rows, 1)
         box.addWidget(button("Close", self.accept), 0, Qt.AlignmentFlag.AlignRight)
 
 
-class WhatsAppPage(Page):
-    VIEWS = ("Imports", "Voice notes", "Attachments", "Possible tasks")
+class WorkPage(Page):
+    """A page that starts slow work on the imported chats, and shows how it is going."""
 
     def __init__(self, assistant: Assistant, app: WhatsApp):
         super().__init__(assistant)
-        self.app, self.view = app, 0
+        self.app = app
+        self.stop_button = button("Stop", app.cancel)
+        self.progress = QProgressBar(textVisible=False)
+        self.status = label("", "dim", wrap=True)
+        self.status.hide()
+
+    def _add_progress(self) -> None:
+        row = QHBoxLayout()
+        row.addWidget(self.progress, 1)
+        row.addWidget(self.stop_button)
+        self.box.addLayout(row)
+        self.box.addWidget(self.status)
+
+    def _begin(self, started: bool) -> None:
+        if started:
+            self._show_busy(True)
+        else:
+            self._say("Molly is paused. Press Resume first." if self.assistant.control.stopped
+                      else "Molly is still busy with your chats. Wait for that to finish, or press Stop.", "overdue")
+
+    def _show_busy(self, busy: bool) -> None:
+        self.stop_button.setVisible(busy)
+        self.progress.setVisible(busy)
+
+    def _say(self, text: str, style: str = "dim") -> None:
+        self.status.setObjectName(style)
+        self.status.style().unpolish(self.status)
+        self.status.style().polish(self.status)
+        self.status.setText(text)
+        self.status.setVisible(bool(text))
+
+    def on_progress(self, data: dict[str, Any]) -> None:
+        running = data["stage"] not in ENDED
+        self._show_busy(running)
+        self.progress.setMaximum(data["total"])  # 0 shows a moving bar
+        self.progress.setValue(data["done"])
+        self._say(self._summary() if data["stage"] == "done" and not data["text"] else data["text"],
+                  "overdue" if data["stage"] == "error" else "dim")
+        if self.isVisible() and (not running or data["stage"] == "transcribing"):
+            self.refresh()
+
+    def _summary(self) -> str:
+        return "Finished."
+
+
+ENDED = ("done", "error", "stopped", "choose", "deleted", "learned")
+
+
+class ChatsPage(WorkPage):
+    VIEWS = ("Imports", "Voice notes", "Attachments", "Possible tasks")
+
+    def __init__(self, assistant: Assistant, app: WhatsApp):
+        super().__init__(assistant, app)
+        self.view, self.ticked = 0, set()
         self.search = QLineEdit(placeholderText="Search messages and voice notes", clearButtonEnabled=True)
         self.search.setFixedWidth(290)
         self._typing = QTimer(self, singleShot=True, interval=200)
         self._typing.timeout.connect(self.refresh)
         self.search.textChanged.connect(lambda _: self._typing.start())
         top = QHBoxLayout()
-        top.addWidget(label("WhatsApp", "title"))
+        top.addWidget(label("Chats", "title"))
         top.addStretch()
         top.addWidget(self.search)
         self.box.addLayout(top)
-        self.box.addWidget(label("Import a chat exported from WhatsApp. Chats, voice notes and transcripts stay on this "
-                                 "computer and are never sent to your phone.", "dim", wrap=True))
+        self.box.addWidget(label("Import chats exported from WhatsApp or Instagram. Chats, voice notes and transcripts stay on "
+                                 "this computer and are never sent to your phone.", "dim", wrap=True))
         self.zip_button = button("Import ZIP…", self._choose_zip, "primary")
         self.folder_button = button("Import folder…", self._choose_folder)
-        self.stop_button = button("Stop import", app.cancel)
+        self.pictures = QCheckBox("Also copy photos, videos and stickers")
         bar = QHBoxLayout()
-        for b in (self.zip_button, self.folder_button, self.stop_button):
+        for b in (self.zip_button, self.folder_button, self.pictures):
             bar.addWidget(b)
         bar.addStretch()
         self.box.addLayout(bar)
-        self.progress = QProgressBar(textVisible=False)
-        self.status = label("", "dim", wrap=True)
-        self.box.addWidget(self.progress)
-        self.box.addWidget(self.status)
-        self.status.hide()
+        self._add_progress()
         self.tabs = []
         tabs = QHBoxLayout()
         for i in range(len(self.VIEWS)):
@@ -131,61 +180,95 @@ class WhatsAppPage(Page):
         self.search.setText(text)
 
     def _choose_zip(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Choose a WhatsApp export", str(Path.home() / "Downloads"), "ZIP files (*.zip)")
+        path, _ = QFileDialog.getOpenFileName(self, "Choose a WhatsApp or Instagram export", str(Path.home() / "Downloads"), "ZIP files (*.zip)")
         self.start(path)
 
     def _choose_folder(self) -> None:
-        self.start(QFileDialog.getExistingDirectory(self, "Choose an extracted WhatsApp export", str(Path.home() / "Downloads")))
+        self.start(QFileDialog.getExistingDirectory(self, "Choose an extracted export", str(Path.home() / "Downloads")))
 
     def start(self, path: str) -> None:
         if path:
-            self._begin(self.app.start_import(Path(path)))
-
-    def _begin(self, started: bool) -> None:
-        if started:
-            self._show_busy(True)
-        else:
-            self._say("Molly is paused. Press Resume first." if self.assistant.control.stopped
-                      else "Another import is still running.", "overdue")
+            self.ticked = set()
+            self._begin(self.app.start_import(Path(path), self.pictures.isChecked()))
 
     def _show_busy(self, busy: bool) -> None:
+        super()._show_busy(busy)
         self.zip_button.setEnabled(not busy)
         self.folder_button.setEnabled(not busy)
-        self.stop_button.setVisible(busy)
-        self.progress.setVisible(busy)
 
-    def _say(self, text: str, style: str) -> None:
-        self.status.setObjectName(style)
-        self.status.style().unpolish(self.status)
-        self.status.style().polish(self.status)
-        self.status.setText(text)
-        self.status.setVisible(bool(text))
-
-    def on_progress(self, data: dict[str, Any]) -> None:
-        running = data["stage"] not in ("done", "error", "stopped")
-        self._show_busy(running)
-        self.progress.setMaximum(data["total"])  # 0 shows a moving bar
-        self.progress.setValue(data["done"])
-        text = data["text"]
-        if data["stage"] == "done":
-            latest = next(iter(self.app.imports()), None)
-            text = (f"Finished {latest['chat']}: {latest['added']} new messages, {latest['duplicates']} already here."
-                    if latest and latest["status"] == "done" else "Finished.")
-        self._say(text, "overdue" if data["stage"] == "error" else "dim")
-        if self.isVisible() and (not running or data["stage"] == "transcribing"):
-            self.refresh()
+    def _summary(self) -> str:
+        latest = next(iter(self.app.imports()), None)
+        return (f"Finished {latest['chat']}: {latest['added']} new messages, {latest['duplicates']} already here."
+                if latest and latest["status"] == "done" else "Finished.")
 
     def refresh(self) -> None:
         counts, text = self.app.counts(), self.search.text().strip()
         numbers = ("", counts["pending"] + counts["failed"], counts["problems"], counts["suggestions"])
+        choosing = bool(self.app.found)
         for i, b in enumerate(self.tabs):
             b.setText(self.VIEWS[i] + (f" ({numbers[i]})" if numbers[i] else ""))
             b.setChecked(i == self.view and not text)
+            b.setVisible(not choosing)
+        self.search.setPlaceholderText("Search these conversations" if choosing else "Search messages and voice notes")
         self.list.clear()
-        if text:
+        if choosing:
+            self._choose(text)
+        elif text:
             self._results(text)
         else:
             (self._imports, self._voice_notes, self._attachments, self._suggestions)[self.view]()
+
+    # Choosing what to keep from an Instagram export
+    def _choose(self, text: str) -> None:
+        self._empty(f"This export holds {len(self.app.found)} conversations. Tick the ones to import. Nothing from the others is kept.")
+        self.import_button = button("", self._import_ticked, "primary")
+        bar = QWidget()
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(0, 6, 0, 6)
+        row.addWidget(self.import_button)
+        row.addWidget(button("Cancel", self._forget_found))
+        row.addStretch()
+        self.list.add(bar)
+        for f in self.app.found:
+            if text.lower() not in " ".join([f.name, *f.people]).lower():
+                continue
+            box = QCheckBox(f.name.replace("&", "&&"), checked=f.id in self.ticked)
+            box.toggled.connect(lambda on, id=f.id: self._tick(id, on))
+            notes = f", {f.notes} voice note{'s' if f.notes != 1 else ''}" if f.notes else ""
+            self.list.add(box)
+            detail = label(f"{', '.join(f.people[:6])}{' and others' if len(f.people) > 6 else ''}. {f.messages:,} "
+                           f"message{'s' if f.messages != 1 else ''}{notes}{'. Imported before' if f.known else ''}", "dim", wrap=True)
+            detail.setContentsMargins(26, 0, 0, 10)
+            self.list.add(detail)
+        self._count_ticked()
+
+    def _tick(self, id: str, on: bool) -> None:
+        (self.ticked.add if on else self.ticked.discard)(id)
+        self._count_ticked()
+
+    def _count_ticked(self) -> None:
+        n = len(self.ticked)
+        self.import_button.setText(f"Import {n} conversation{'s' if n != 1 else ''}")
+        self.import_button.setEnabled(n > 0)
+
+    def _import_ticked(self) -> None:
+        self.search.clear()
+        self._begin(self.app.start_import(self.app.found_in, self.pictures.isChecked(), sorted(self.ticked)))
+        QTimer.singleShot(0, self.refresh)
+
+    def _forget_found(self) -> None:
+        self.app.found, self.ticked = [], set()
+        self._say("Nothing was imported.")
+        QTimer.singleShot(0, self.refresh)
+
+    def _delete(self, import_id: str | None) -> None:
+        what = ("Delete every imported chat, with its files, transcripts and suggested tasks?" if import_id is None else
+                "Delete this import, with its files, transcripts and suggested tasks? Messages that later imports repeated are kept "
+                "with this one, so import those again afterwards.")
+        if QMessageBox.question(self, "Delete imported chats", f"{what} Your original export isn't touched, and tasks you added stay. "
+                                "Older copies remain in Molly's backups folder until you delete them or they are replaced.") \
+                == QMessageBox.StandardButton.Yes:
+            self._begin(self.app.start_removing(import_id))
 
     def _empty(self, text: str) -> None:
         self.list.add(label(text, "dim", wrap=True))
@@ -210,12 +293,16 @@ class WhatsAppPage(Page):
             state = {"running": "Running", "done": "", "failed": "Failed", "stopped": "Stopped before it finished. Import "
                      "it again to continue", "interrupted": "Molly closed before this finished. Import it again"}[r["status"]]
             numbers = f"{r['messages']} messages: {r['added']} new, {r['duplicates']} already here" if r["status"] == "done" else ""
+            app = f"{SOURCES[r['app']]}, " if r["app"] else ""
             self.list.add(Row(r["chat"] or r["source"], [
-                (f"{r['source']}, imported {_utc(r['started_at'])}", "dim"), (numbers, "dim"),
-                (state, "overdue"), (r["note"], "overdue" if r["status"] == "failed" else "dim")]))
-        if not rows:
-            self._empty("Nothing imported yet. On your phone, open a WhatsApp chat, then More > Export chat > Include "
-                        "media. Copy the ZIP here and import it.")
+                (f"{app}{r['source']}, imported {_utc(r['started_at'])}", "dim"), (numbers, "dim"),
+                (state, "overdue"), (r["note"], "overdue" if r["status"] == "failed" else "dim")],
+                [button("Delete", lambda id=r["id"]: self._delete(id), "quiet")] if r["status"] != "running" else []))
+        if rows:
+            self.list.add(button("Delete everything imported…", lambda: self._delete(None), "quiet"))
+        else:
+            self._empty("Nothing imported yet. For WhatsApp, open a chat on your phone, then More > Export chat > Include "
+                        "media. For Instagram, export your information and include Messages. Copy the ZIP here and import it.")
 
     def _file(self, media_id: str | None) -> list[QWidget]:
         row = self.store.query("SELECT kind, path, filename FROM wa_media WHERE id=? AND state='present'", (media_id,)) if media_id else []
@@ -252,7 +339,11 @@ class WhatsAppPage(Page):
             self._empty("No voice notes yet. Choose Include media when you export a chat.")
 
     def _attachments(self) -> None:
-        rows = self.app.media(spoken=False)
+        rows, left = self.app.media(spoken=False), self.app.skipped()
+        for r in left:
+            self.list.add(Row(f"{r['n']:,} {r['kind']}{'s' if r['n'] != 1 else ''} skipped", [
+                (f"In the chat {r['chat']}, {(r['size'] or 0) / 1e6:,.0f} MB. To copy them, tick “Also copy photos, videos and "
+                 "stickers” and import the export again.", "dim")]))
         self._empty("Attachments that are missing, or that could not be matched to a message with certainty." if rows
                     else "Every imported attachment was found and matched.")
         for r in rows:

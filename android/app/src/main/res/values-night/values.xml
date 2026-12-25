@@ -1,0 +1,9 @@
+<resources>
+    <style name="Molly" parent="android:Theme.Material.NoActionBar" />
+    <style name="Molly.Panel" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+    </style>
+</resources>

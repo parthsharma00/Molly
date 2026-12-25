@@ -1,0 +1,2058 @@
+{
+"about": "Made by make_conversation_cases.py. A turn with 'differs' is where the phone does something else on purpose.",
+"now": "2030-03-04T10:00:00",
+"conversations": [
+{
+"name": "the reported conversation, unpaired",
+"paired": false,
+"turns": [
+{
+"text": "Can you see my cloud code sessions yet?",
+"expect": {
+"kind": "new",
+"text": "see my Claude Code sessions yet",
+"tool": null,
+"args": {},
+"reply": "Claude Code runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings.",
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Without a paired computer the phone says Claude Code needs Windows."
+},
+{
+"text": "Cloud code, cloud code.",
+"expect": {
+"kind": "clarification",
+"text": "see my Claude Code sessions yet",
+"tool": null,
+"args": {},
+"reply": "Yes, Claude Code. It runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings.",
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Without a paired computer the phone says Claude Code needs Windows."
+},
+{
+"text": "Not cloud, C-L-A-U-D-E.",
+"expect": {
+"kind": "correction",
+"text": "see my Claude Code sessions yet",
+"tool": null,
+"args": {},
+"reply": "Got it, Claude Code. It runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings.",
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Without a paired computer the phone says Claude Code needs Windows."
+},
+{
+"text": "yes please",
+"expect": {
+"kind": "follow_up",
+"text": "yes please",
+"tool": null,
+"args": {},
+"reply": "Claude Code runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings.",
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Without a paired computer the phone says Claude Code needs Windows."
+},
+{
+"text": "did it finish?",
+"expect": {
+"kind": "follow_up",
+"text": "did it finish",
+"tool": null,
+"args": {},
+"reply": "Claude Code runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings.",
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Without a paired computer the phone says Claude Code needs Windows."
+}
+]
+},
+{
+"name": "the reported conversation, paired, not connected on Windows",
+"paired": true,
+"turns": [
+{
+"text": "Can you see my cloud code sessions yet?",
+"expect": {
+"kind": "new",
+"text": "see my Claude Code sessions yet",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "Cloud code, cloud code.",
+"expect": {
+"kind": "clarification",
+"text": "see my Claude Code sessions yet",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "Not cloud, C-L-A-U-D-E.",
+"expect": {
+"kind": "correction",
+"text": "see my Claude Code sessions yet",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "yes please",
+"expect": {
+"kind": "follow_up",
+"text": "yes please",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+}
+]
+},
+{
+"name": "the reported conversation, connected on Windows",
+"paired": true,
+"turns": [
+{
+"text": "Can you see my cloud code sessions yet?",
+"expect": {
+"kind": "new",
+"text": "see my Claude Code sessions yet",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "Cloud code, cloud code.",
+"expect": {
+"kind": "clarification",
+"text": "see my Claude Code sessions yet",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "Not cloud, C-L-A-U-D-E.",
+"expect": {
+"kind": "correction",
+"text": "see my Claude Code sessions yet",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+}
+]
+},
+{
+"name": "correcting a first message that was not understood",
+"paired": true,
+"turns": [
+{
+"text": "Can you check the cloud thing?",
+"expect": {
+"kind": "new",
+"text": "check the cloud thing",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "No, I meant C L A U D E code",
+"expect": {
+"kind": "correction",
+"text": "check the cloud thing (Claude Code)",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+}
+]
+},
+{
+"name": "a real cloud question",
+"paired": true,
+"turns": [
+{
+"text": "show my claude code sessions",
+"expect": {
+"kind": "new",
+"text": "show my Claude Code sessions",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "what is cloud computing?",
+"expect": {
+"kind": "new",
+"text": "what is cloud computing",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+}
+]
+},
+{
+"name": "asking what was meant, answered",
+"paired": true,
+"turns": [
+{
+"text": "show my cloud sessions",
+"expect": {
+"kind": "clarification",
+"text": "show my cloud sessions",
+"tool": null,
+"args": {},
+"reply": "Do you mean your Claude Code sessions, or something in the cloud?",
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "Claude",
+"expect": {
+"kind": "clarification",
+"text": "show my Claude Code sessions",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+}
+]
+},
+{
+"name": "asking what was meant, answered no",
+"paired": true,
+"turns": [
+{
+"text": "show my cloud sessions",
+"expect": {
+"kind": "clarification",
+"text": "show my cloud sessions",
+"tool": null,
+"args": {},
+"reply": "Do you mean your Claude Code sessions, or something in the cloud?",
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "the second one",
+"expect": {
+"kind": "clarification",
+"text": "show my cloud sessions (I mean cloud computing, not Claude)",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+}
+]
+},
+{
+"name": "a task asked for, then corrected",
+"paired": true,
+"turns": [
+{
+"text": "Add a task",
+"expect": {
+"kind": "new",
+"text": "Add a task",
+"tool": null,
+"args": {},
+"reply": "What should the task be? You can include when it's due.",
+"topic": null,
+"pending": "add_task",
+"more": []
+},
+"calls": []
+},
+{
+"text": "Finish my lab report tomorrow at 5pm",
+"expect": {
+"kind": "follow_up",
+"text": "Finish my lab report tomorrow at 5pm",
+"tool": "add_task",
+"args": {
+"title": "Finish my lab report",
+"when": "2030-03-05T17:00"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "add_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Finish my lab report"
+}
+}
+]
+},
+{
+"text": "Actually, Friday",
+"expect": {
+"kind": "correction",
+"text": "Actually, Friday",
+"tool": "update_task",
+"args": {
+"title": "task-1",
+"when": "Friday"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "update_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Finish my lab report"
+}
+}
+]
+},
+{
+"text": "call it Physics lab report",
+"expect": {
+"kind": "follow_up",
+"text": "call it Physics lab report",
+"tool": "update_task",
+"args": {
+"title": "task-1",
+"new_title": "Physics lab report"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "update_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Physics lab report"
+}
+}
+]
+},
+{
+"text": "did it finish?",
+"expect": {
+"kind": "follow_up",
+"text": "did it finish",
+"tool": "task_status",
+"args": {
+"title": "task-1"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "task_status",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Physics lab report"
+}
+}
+]
+},
+{
+"text": "I've finished it",
+"expect": {
+"kind": "follow_up",
+"text": "I've finished it",
+"tool": "complete_task",
+"args": {
+"title": "task-1"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "complete_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Physics lab report"
+}
+}
+]
+}
+]
+},
+{
+"name": "topic changes while a task is wanted",
+"paired": true,
+"turns": [
+{
+"text": "add a task",
+"expect": {
+"kind": "new",
+"text": "add a task",
+"tool": null,
+"args": {},
+"reply": "What should the task be? You can include when it's due.",
+"topic": null,
+"pending": "add_task",
+"more": []
+},
+"calls": []
+},
+{
+"text": "what is the capital of France?",
+"expect": {
+"kind": "new",
+"text": "what is the capital of France",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "add a task",
+"expect": {
+"kind": "new",
+"text": "add a task",
+"tool": null,
+"args": {},
+"reply": "What should the task be? You can include when it's due.",
+"topic": null,
+"pending": "add_task",
+"more": []
+},
+"calls": []
+},
+{
+"text": "never mind",
+"expect": {
+"kind": "follow_up",
+"text": "never mind",
+"tool": null,
+"args": {},
+"reply": "Okay, I've left it.",
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+}
+]
+},
+{
+"name": "a reminder waits for its time",
+"paired": true,
+"turns": [
+{
+"text": "remind me to call the bank",
+"expect": {
+"kind": "new",
+"text": "remind me to call the bank",
+"tool": null,
+"args": {},
+"reply": "When should I remind you? For example: \"remind me to call the bank tomorrow at 9am\".",
+"topic": null,
+"pending": "set_reminder",
+"more": []
+},
+"calls": []
+},
+{
+"text": "um the usual",
+"expect": {
+"kind": "follow_up",
+"text": "um the usual",
+"tool": null,
+"args": {},
+"reply": "I didn't catch a time in that. When should I remind you? For example, \"tomorrow at 9am\".",
+"topic": null,
+"pending": "set_reminder",
+"more": []
+},
+"calls": []
+},
+{
+"text": "tomorrow at 9am",
+"expect": {
+"kind": "follow_up",
+"text": "tomorrow at 9am",
+"tool": "set_reminder",
+"args": {
+"text": "Call the bank",
+"when": "tomorrow at 9am"
+},
+"reply": null,
+"topic": "reminders",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "set_reminder",
+"ok": true,
+"entity": {
+"kind": "reminder",
+"id": "reminder-1",
+"title": "Call the bank"
+}
+}
+]
+},
+{
+"text": "make it 11am tomorrow",
+"expect": {
+"kind": "correction",
+"text": "make it 11am tomorrow",
+"tool": "update_reminder",
+"args": {
+"text": "reminder-1",
+"when": "11am tomorrow"
+},
+"reply": null,
+"topic": "reminders",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "update_reminder",
+"ok": true,
+"entity": {
+"kind": "reminder",
+"id": "reminder-1",
+"title": "Call the bank"
+}
+}
+]
+}
+]
+},
+{
+"name": "a reminder asked for bare",
+"paired": true,
+"turns": [
+{
+"text": "remind me",
+"expect": {
+"kind": "new",
+"text": "remind me",
+"tool": null,
+"args": {},
+"reply": "What should I remind you about?",
+"topic": null,
+"pending": "set_reminder",
+"more": []
+},
+"calls": []
+},
+{
+"text": "to water the plants",
+"expect": {
+"kind": "follow_up",
+"text": "to water the plants",
+"tool": null,
+"args": {},
+"reply": "When should I remind you? For example: \"remind me to water the plants tomorrow at 9am\".",
+"topic": null,
+"pending": "set_reminder",
+"more": []
+},
+"calls": []
+},
+{
+"text": "at 5pm",
+"expect": {
+"kind": "follow_up",
+"text": "at 5pm",
+"tool": "set_reminder",
+"args": {
+"text": "Water the plants",
+"when": "at 5pm"
+},
+"reply": null,
+"topic": "reminders",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "set_reminder",
+"ok": true,
+"entity": {
+"kind": "reminder",
+"id": "reminder-1",
+"title": "Water the plants"
+}
+}
+]
+},
+{
+"text": "delete it",
+"expect": {
+"kind": "follow_up",
+"text": "delete it",
+"tool": "cancel_reminder",
+"args": {
+"text": "reminder-1"
+},
+"reply": null,
+"topic": "reminders",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "cancel_reminder",
+"ok": true,
+"entity": null
+}
+]
+}
+]
+},
+{
+"name": "a Friday much later is not a correction",
+"paired": true,
+"turns": [
+{
+"text": "add task pay rent tomorrow",
+"expect": {
+"kind": "new",
+"text": "add task pay rent tomorrow",
+"tool": "add_task",
+"args": {
+"title": "Pay rent",
+"when": "2030-03-05"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "add_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Pay rent"
+}
+}
+]
+},
+{
+"text": "how are you",
+"expect": {
+"kind": "new",
+"text": "how are you",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "tell me a fact",
+"expect": {
+"kind": "new",
+"text": "tell me a fact",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "another please",
+"expect": {
+"kind": "new",
+"text": "another please",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "and one more",
+"expect": {
+"kind": "new",
+"text": "and one more",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "nice work",
+"expect": {
+"kind": "new",
+"text": "nice work",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "actually, friday",
+"expect": {
+"kind": "new",
+"text": "actually, friday",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+}
+]
+},
+{
+"name": "delete it, and move a task by name",
+"paired": true,
+"turns": [
+{
+"text": "add task essay",
+"expect": {
+"kind": "new",
+"text": "add task essay",
+"tool": "add_task",
+"args": {
+"title": "Essay"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "add_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Essay"
+}
+}
+]
+},
+{
+"text": "move the essay deadline to friday",
+"expect": {
+"kind": "new",
+"text": "move the essay deadline to friday",
+"tool": "update_task",
+"args": {
+"title": "essay",
+"when": "friday"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "update_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Essay"
+}
+}
+]
+},
+{
+"text": "delete it",
+"expect": {
+"kind": "follow_up",
+"text": "delete it",
+"tool": "delete_task",
+"args": {
+"title": "task-1"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "delete_task",
+"ok": true,
+"entity": null
+}
+]
+},
+{
+"text": "delete it",
+"expect": {
+"kind": "follow_up",
+"text": "delete it",
+"tool": "delete_task",
+"args": {
+"title": "task-1"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "delete_task",
+"ok": false,
+"entity": null
+}
+]
+}
+]
+},
+{
+"name": "the model may not be asked to delete",
+"paired": true,
+"turns": [
+{
+"text": "add task essay",
+"expect": {
+"kind": "new",
+"text": "add task essay",
+"tool": "add_task",
+"args": {
+"title": "Essay"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "add_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Essay"
+}
+}
+]
+},
+{
+"text": "hmm the essay needs a different plan",
+"expect": {
+"kind": "new",
+"text": "hmm the essay needs a different plan",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "delete_task",
+"ok": false,
+"entity": null
+}
+]
+}
+]
+},
+{
+"name": "copied wording is not an action",
+"paired": true,
+"turns": [
+{
+"text": "add task buy printer paper",
+"expect": {
+"kind": "new",
+"text": "add task buy printer paper",
+"tool": "add_task",
+"args": {
+"title": "Buy printer paper"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "add_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Buy printer paper"
+}
+}
+]
+},
+{
+"text": "oh I already got the printer paper",
+"expect": {
+"kind": "new",
+"text": "oh I already got the printer paper",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "delete_task",
+"ok": false,
+"entity": null
+},
+{
+"name": "complete_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Buy printer paper"
+}
+}
+]
+}
+]
+},
+{
+"name": "an ordinary request the model handles",
+"paired": true,
+"turns": [
+{
+"text": "I should ring the bank tomorrow, note that down",
+"expect": {
+"kind": "new",
+"text": "I should ring the bank tomorrow, note that down",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "add_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Call bank"
+}
+}
+]
+},
+{
+"text": "actually friday",
+"expect": {
+"kind": "correction",
+"text": "actually friday",
+"tool": "update_task",
+"args": {
+"title": "task-1",
+"when": "friday"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "update_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Call bank"
+}
+}
+]
+}
+]
+},
+{
+"name": "questions about the tasks",
+"paired": true,
+"turns": [
+{
+"text": "add task tax form by tomorrow",
+"expect": {
+"kind": "new",
+"text": "add task tax form by tomorrow",
+"tool": "add_task",
+"args": {
+"title": "Tax form",
+"when": "2030-03-05"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "add_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Tax form"
+}
+}
+]
+},
+{
+"text": "which of my tasks is most urgent",
+"expect": {
+"kind": "new",
+"text": "which of my tasks is most urgent",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "I've finished it",
+"expect": {
+"kind": "follow_up",
+"text": "I've finished it",
+"tool": "complete_task",
+"args": {
+"title": "task-1"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "complete_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Tax form"
+}
+}
+]
+},
+{
+"text": "and what is left for me",
+"expect": {
+"kind": "new",
+"text": "and what is left for me",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+}
+]
+},
+{
+"name": "two commands in one sentence",
+"paired": true,
+"turns": [
+{
+"text": "add milk to my tasks and remind me to call Sam tomorrow at 9am",
+"expect": {
+"kind": "new",
+"text": "add milk to my tasks and remind me to call Sam tomorrow at 9am",
+"tool": "add_task",
+"args": {
+"title": "Milk"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": [
+[
+"set_reminder",
+{
+"text": "Call Sam",
+"when": "2030-03-05T09:00"
+}
+]
+]
+},
+"calls": [
+{
+"name": "add_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-1",
+"title": "Milk"
+}
+},
+{
+"name": "set_reminder",
+"ok": true,
+"entity": {
+"kind": "reminder",
+"id": "reminder-2",
+"title": "Call Sam"
+}
+}
+]
+},
+{
+"text": "add task bread and butter",
+"expect": {
+"kind": "new",
+"text": "add task bread and butter",
+"tool": "add_task",
+"args": {
+"title": "Bread and butter"
+},
+"reply": null,
+"topic": "tasks",
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "add_task",
+"ok": true,
+"entity": {
+"kind": "task",
+"id": "task-3",
+"title": "Bread and butter"
+}
+}
+]
+},
+{
+"text": "add eggs to my tasks and remind me to call the bank",
+"expect": {
+"kind": "new",
+"text": "add eggs to my tasks and remind me to call the bank",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+}
+]
+},
+{
+"name": "a tool that fails",
+"paired": true,
+"turns": [
+{
+"text": "I finished the unicorn",
+"expect": {
+"kind": "new",
+"text": "I finished the unicorn",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": [
+{
+"name": "complete_task",
+"ok": false,
+"entity": null
+}
+]
+}
+]
+},
+{
+"name": "services say what they really are",
+"paired": true,
+"turns": [
+{
+"text": "what's new on e dimension?",
+"expect": {
+"kind": "new",
+"text": "what's new on eDimension",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "edimension",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "eDimension is connected on Windows, so the phone hands the request over."
+},
+{
+"text": "what about telegram",
+"expect": {
+"kind": "follow_up",
+"text": "Check my Telegram",
+"tool": null,
+"args": {},
+"reply": "My Telegram connection hasn't been built yet, so I can't read or send Telegram messages.",
+"topic": "telegram",
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "read my whatsapp messages",
+"expect": {
+"kind": "new",
+"text": "read my WhatsApp messages",
+"tool": null,
+"args": {},
+"reply": "Imported WhatsApp chats stay on your Windows computer. Search them on its Chats page. I can't see live messages or send any.",
+"topic": "whatsapp",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Imported chats are never synced, so the phone can't search them."
+},
+{
+"text": "who makes eDimension",
+"expect": {
+"kind": "new",
+"text": "who makes eDimension",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": "edimension",
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "any new emails?",
+"expect": {
+"kind": "new",
+"text": "any new Email",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "email",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "School email is connected on Windows, so the phone hands the request over."
+}
+]
+},
+{
+"name": "school and ads questions",
+"paired": true,
+"turns": [
+{
+"text": "Did any deadline change?",
+"expect": {
+"kind": "new",
+"text": "Did any deadline change",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "school",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "School is connected on Windows, so the phone hands the request over."
+},
+{
+"text": "what should I work on today",
+"expect": {
+"kind": "new",
+"text": "what should I work on today",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "school",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "School is connected on Windows, so the phone hands the request over."
+},
+{
+"text": "add lunch to my calendar tomorrow",
+"expect": {
+"kind": "new",
+"text": "add lunch to my Google Calendar tomorrow",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "calendar",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Google Calendar is connected on Windows, so the phone hands the request over."
+},
+{
+"text": "tell me a joke",
+"expect": {
+"kind": "new",
+"text": "tell me a joke",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+}
+]
+},
+{
+"name": "a service asked for on an unpaired phone",
+"paired": false,
+"turns": [
+{
+"text": "any new emails?",
+"expect": {
+"kind": "new",
+"text": "any new Email",
+"tool": null,
+"args": {},
+"reply": "Email runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings.",
+"topic": "email",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "The phone says it needs Windows."
+}
+]
+},
+{
+"name": "connecting and disconnecting",
+"paired": true,
+"turns": [
+{
+"text": "what is Claude Code good for",
+"expect": {
+"kind": "new",
+"text": "what is Claude Code good for",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "connect cloud code",
+"expect": {
+"kind": "new",
+"text": "connect Claude Code",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "so what is Claude Code good for",
+"expect": {
+"kind": "new",
+"text": "so what is Claude Code good for",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "disconnect claude code",
+"expect": {
+"kind": "new",
+"text": "disconnect Claude Code",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+}
+]
+},
+{
+"name": "searching, picking and asking about sessions",
+"paired": true,
+"turns": [
+{
+"text": "search my cloud code sessions for sourdough",
+"expect": {
+"kind": "new",
+"text": "search my Claude Code sessions for sourdough",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "list my claude code sessions",
+"expect": {
+"kind": "new",
+"text": "list my Claude Code sessions",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "what about the second one?",
+"expect": {
+"kind": "follow_up",
+"text": "what about the second one",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "did it finish?",
+"expect": {
+"kind": "follow_up",
+"text": "did it finish",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "tell it to add tests",
+"expect": {
+"kind": "follow_up",
+"text": "tell it to add tests",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "which claude sessions are active right now",
+"expect": {
+"kind": "new",
+"text": "which Claude sessions are active right now",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "what is the capital of France",
+"expect": {
+"kind": "new",
+"text": "what is the capital of France",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+},
+{
+"text": "did it finish?",
+"expect": {
+"kind": "new",
+"text": "did it finish",
+"tool": null,
+"args": {},
+"reply": null,
+"topic": null,
+"pending": null,
+"more": []
+},
+"calls": []
+}
+]
+},
+{
+"name": "picking a session by what it was about",
+"paired": true,
+"turns": [
+{
+"text": "show my claude code sessions",
+"expect": {
+"kind": "new",
+"text": "show my Claude Code sessions",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "which one was about the login problem?",
+"expect": {
+"kind": "follow_up",
+"text": "which one was about the login problem",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "the one with sourdough",
+"expect": {
+"kind": "follow_up",
+"text": "the one with sourdough",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+}
+]
+},
+{
+"name": "work for Claude",
+"paired": true,
+"turns": [
+{
+"text": "ask claude code to build a slow landing page",
+"expect": {
+"kind": "new",
+"text": "ask Claude Code to build a slow landing page",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "did it finish?",
+"expect": {
+"kind": "follow_up",
+"text": "did it finish",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+},
+{
+"text": "cancel it",
+"expect": {
+"kind": "follow_up",
+"text": "cancel it",
+"tool": "ask_windows",
+"args": {},
+"reply": null,
+"topic": "claude_code",
+"pending": null,
+"more": []
+},
+"calls": [],
+"differs": "Claude Code runs on Windows, so the phone hands the request over."
+}
+]
+}
+],
+"names": [
+[
+"cloud code",
+"claude_code"
+],
+[
+"Claud code sessions",
+"claude_code"
+],
+[
+"clawed code",
+"claude_code"
+],
+[
+"my claude-code runs",
+"claude_code"
+],
+[
+"ask claude",
+"claude"
+],
+[
+"C-L-A-U-D-E",
+"claude"
+],
+[
+"C. L. A. U. D. E.",
+"claude"
+],
+[
+"check e dimension",
+"edimension"
+],
+[
+"any news on eDimention",
+"edimension"
+],
+[
+"open my portal",
+"myportal"
+],
+[
+"how are my meta adds doing",
+"meta_ads"
+],
+[
+"what's app messages",
+"whatsapp"
+],
+[
+"tele gram",
+"telegram"
+],
+[
+"what is cloud computing",
+null
+],
+[
+"is my photo in the cloud",
+null
+],
+[
+"compare cloud storage prices",
+null
+],
+[
+"how do clouds form",
+null
+],
+[
+"google cloud code",
+null
+],
+[
+"what's up",
+null
+],
+[
+"the telegraph was invented when",
+null
+],
+[
+"a new dimension of learning",
+null
+],
+[
+"it's cloudy",
+null
+],
+[
+"U.S.A. facts",
+null
+],
+[
+"plan A or B",
+null
+]
+],
+"times": [
+[
+"Wednesday",
+"it moved to Wednesday",
+"Wednesday"
+],
+[
+"2030-03-05",
+"it got pushed back to 6 March 2030",
+"2030-03-06"
+],
+[
+"2030-03-06",
+"it got pushed back to 6 March 2030",
+"2030-03-06"
+],
+[
+"every day at 9am",
+"remind me to stretch at 9am",
+"at 9am"
+],
+[
+"weekdays 9am",
+"remind me every weekday at 9am",
+"weekdays 9am"
+],
+[
+"Friday",
+"yes, add it please",
+"Friday"
+],
+[
+"2001-01-01",
+"it moved to Wednesday 6 March 2030",
+"2030-03-06"
+],
+[
+"2031-05-05",
+"track the essay for Monday, the talk is on Friday",
+null
+],
+[
+"every friday 2030-01-01",
+"every friday at 5pm remind me",
+"weekly 2030-03-08T17:00"
+]
+],
+"claims": [
+[
+"I've started a Claude session for that.",
+[],
+true
+],
+[
+"I've started a Claude session for that.",
+[
+"start_claude_work"
+],
+false
+],
+[
+"I've emailed your tutor.",
+[
+"add_task"
+],
+true
+],
+[
+"Your essay has been submitted.",
+[],
+true
+],
+[
+"Added task: ink",
+[
+"add_task"
+],
+false
+],
+[
+"Paris is the capital.",
+[],
+false
+],
+[
+"I've added that.",
+[],
+true
+],
+[
+"I’ll remind you tonight.",
+[],
+true
+],
+[
+"I'll keep that in mind.",
+[],
+true
+],
+[
+"It has been deleted.",
+[],
+true
+],
+[
+"I've added that.",
+[
+"add_task"
+],
+false
+],
+[
+"Removed task: Ink",
+[],
+true
+],
+[
+"Task added: Ink",
+[],
+true
+],
+[
+"Reminder set for 5pm.",
+[],
+true
+],
+[
+"Set theory is a branch of maths.",
+[],
+false
+],
+[
+"Finished goods are ready to sell.",
+[],
+false
+],
+[
+"Moved by the music, she cried.",
+[],
+false
+]
+],
+"removals": [
+[
+"delete the essay",
+true
+],
+[
+"please cancel my reminder",
+true
+],
+[
+"get rid of it",
+true
+],
+[
+"take milk off my list",
+true
+],
+[
+"I don't need that any more",
+true
+],
+[
+"actually Friday",
+false
+],
+[
+"hmm the essay needs a different plan",
+false
+],
+[
+"move it to Monday",
+false
+],
+[
+"I finished the unicorn",
+false
+],
+[
+"never mind",
+true
+]
+]
+}

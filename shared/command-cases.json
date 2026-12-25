@@ -1,0 +1,2488 @@
+{
+"now": "2026-12-25T10:17:00",
+"times": [
+[
+"2026-12-25T10:17:00",
+"in 20 minutes",
+[
+"2026-12-25T10:37:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"in an hour",
+[
+"2026-12-25T11:17:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"in half an hour",
+[
+"2026-12-25T10:47:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"in 2 hours and 30 minutes",
+[
+"2026-12-25T12:47:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"in 1.5 hours",
+[
+"2026-12-25T11:47:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"in a couple of days",
+[
+"2026-12-27T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"in 3 days at 4pm",
+[
+"2026-12-28T16:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"two weeks from now",
+[
+"2027-01-08T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"2026-12-28",
+[
+"2026-12-28T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"2026-12-28T17:30",
+[
+"2026-12-28T17:30:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"on 3 January",
+[
+"2027-01-03T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"3rd of Jan 2027 at 14:00",
+[
+"2027-01-03T14:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"the 5th of march",
+[
+"2027-03-05T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"January 3",
+[
+"2027-01-03T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"Dec 24",
+[
+"2027-12-24T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"sept 9 2027",
+[
+"2027-09-09T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"25/12",
+[
+"2026-12-25T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"3/1 at 9",
+[
+"2027-01-03T09:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"31/2",
+null
+],
+[
+"2026-12-25T10:17:00",
+"tomorrow",
+[
+"2026-12-26T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"day after tomorrow",
+[
+"2026-12-27T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"the day after tomorrow at noon",
+[
+"2026-12-27T12:00:00",
+true,
+"the"
+]
+],
+[
+"2026-12-25T10:17:00",
+"today",
+[
+"2026-12-25T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"tonight",
+[
+"2026-12-25T20:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"tonight at 9",
+[
+"2026-12-25T21:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"next week",
+[
+"2027-01-01T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"friday",
+[
+"2027-01-01T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"this friday 5pm",
+[
+"2027-01-01T17:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"next monday at 10",
+[
+"2026-12-28T10:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"by fri",
+[
+"2027-01-01T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"on Tues at 6",
+[
+"2026-12-29T18:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"next wed",
+[
+"2026-12-30T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"at 5",
+[
+"2026-12-25T17:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"at five",
+[
+"2026-12-25T17:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"at 7 o'clock",
+[
+"2026-12-25T19:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"5pm",
+[
+"2026-12-25T17:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"5:30 p.m.",
+[
+"2026-12-25T17:30:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"12am",
+[
+"2026-12-26T00:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"12 pm",
+[
+"2026-12-25T12:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"13pm",
+null
+],
+[
+"2026-12-25T10:17:00",
+"17:45",
+[
+"2026-12-25T17:45:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"07:15",
+[
+"2026-12-26T07:15:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"at 25:00",
+null
+],
+[
+"2026-12-25T10:17:00",
+"noon",
+[
+"2026-12-25T12:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"midnight",
+[
+"2026-12-26T00:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"in the morning",
+[
+"2026-12-26T09:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"tomorrow morning",
+[
+"2026-12-26T09:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"this evening",
+[
+"2026-12-25T18:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"monday night at 8",
+[
+"2026-12-28T20:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"at 8 in the evening",
+[
+"2026-12-25T20:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"8:30 tomorrow",
+[
+"2026-12-26T08:30:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"call mum at 5 about the 3 tickets",
+[
+"2026-12-25T17:00:00",
+true,
+"call mum about the 3 tickets"
+]
+],
+[
+"2026-12-25T10:17:00",
+"finish lab report by Friday 5pm",
+[
+"2027-01-01T17:00:00",
+true,
+"finish lab report"
+]
+],
+[
+"2026-12-25T10:17:00",
+"buy 2 apples",
+null
+],
+[
+"2026-12-25T10:17:00",
+"meet 10 people",
+null
+],
+[
+"2026-12-25T10:17:00",
+"may the force",
+null
+],
+[
+"2026-12-25T10:17:00",
+"sun cream",
+null
+],
+[
+"2026-12-25T10:17:00",
+"submit on the 1st of february, please",
+[
+"2027-02-01T00:00:00",
+false,
+"submit, please"
+]
+],
+[
+"2026-12-25T10:17:00",
+"before 3pm tomorrow",
+[
+"2026-12-26T15:00:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"read chapter 5",
+null
+],
+[
+"2026-12-25T10:17:00",
+"pay rent on 1/2/2027",
+[
+"2027-02-01T00:00:00",
+false,
+"pay rent"
+]
+],
+[
+"2026-12-25T10:17:00",
+"gym at 6.30pm",
+[
+"2026-12-25T18:30:00",
+true,
+"gym"
+]
+],
+[
+"2026-12-25T10:17:00",
+"week 3 notes",
+null
+],
+[
+"2026-12-25T10:17:00",
+"24 december party",
+[
+"2027-12-24T00:00:00",
+false,
+"party"
+]
+],
+[
+"2026-12-25T10:17:00",
+"every day at 9",
+[
+"2026-12-25T21:00:00",
+true,
+"every day"
+]
+],
+[
+"2026-12-25T10:17:00",
+"mon",
+null
+],
+[
+"2026-12-25T10:17:00",
+"the report is due",
+null
+],
+[
+"2026-12-25T10:17:00",
+"10:30:00",
+[
+"2026-12-25T10:30:00",
+true,
+""
+]
+],
+[
+"2026-12-25T10:17:00",
+"in forty five minutes",
+[
+"2026-12-25T11:02:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"in 20 minutes",
+[
+"2026-12-31T22:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"in an hour",
+[
+"2026-12-31T22:40:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"in half an hour",
+[
+"2026-12-31T22:10:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"in 2 hours and 30 minutes",
+[
+"2027-01-01T00:10:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"in 1.5 hours",
+[
+"2026-12-31T23:10:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"in a couple of days",
+[
+"2027-01-02T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"in 3 days at 4pm",
+[
+"2027-01-03T16:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"two weeks from now",
+[
+"2027-01-14T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"2026-12-28",
+[
+"2026-12-28T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"2026-12-28T17:30",
+[
+"2026-12-28T17:30:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"on 3 January",
+[
+"2027-01-03T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"3rd of Jan 2027 at 14:00",
+[
+"2027-01-03T14:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"the 5th of march",
+[
+"2027-03-05T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"January 3",
+[
+"2027-01-03T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"Dec 24",
+[
+"2027-12-24T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"sept 9 2027",
+[
+"2027-09-09T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"25/12",
+[
+"2027-12-25T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"3/1 at 9",
+[
+"2027-01-03T09:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"31/2",
+null
+],
+[
+"2026-12-31T21:40:00",
+"tomorrow",
+[
+"2027-01-01T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"day after tomorrow",
+[
+"2027-01-02T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"the day after tomorrow at noon",
+[
+"2027-01-02T12:00:00",
+true,
+"the"
+]
+],
+[
+"2026-12-31T21:40:00",
+"today",
+[
+"2026-12-31T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"tonight",
+[
+"2026-12-31T22:40:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"tonight at 9",
+[
+"2026-12-31T21:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"next week",
+[
+"2027-01-07T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"friday",
+[
+"2027-01-01T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"this friday 5pm",
+[
+"2027-01-01T17:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"next monday at 10",
+[
+"2027-01-04T10:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"by fri",
+[
+"2027-01-01T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"on Tues at 6",
+[
+"2027-01-05T18:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"next wed",
+[
+"2027-01-06T00:00:00",
+false,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"at 5",
+[
+"2027-01-01T17:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"at five",
+[
+"2027-01-01T17:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"at 7 o'clock",
+[
+"2027-01-01T19:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"5pm",
+[
+"2027-01-01T17:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"5:30 p.m.",
+[
+"2027-01-01T17:30:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"12am",
+[
+"2027-01-01T00:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"12 pm",
+[
+"2027-01-01T12:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"13pm",
+null
+],
+[
+"2026-12-31T21:40:00",
+"17:45",
+[
+"2027-01-01T17:45:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"07:15",
+[
+"2027-01-01T07:15:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"at 25:00",
+null
+],
+[
+"2026-12-31T21:40:00",
+"noon",
+[
+"2027-01-01T12:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"midnight",
+[
+"2027-01-01T00:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"in the morning",
+[
+"2027-01-01T09:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"tomorrow morning",
+[
+"2027-01-01T09:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"this evening",
+[
+"2027-01-01T18:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"monday night at 8",
+[
+"2027-01-04T20:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"at 8 in the evening",
+[
+"2027-01-01T20:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"8:30 tomorrow",
+[
+"2027-01-01T08:30:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"call mum at 5 about the 3 tickets",
+[
+"2027-01-01T17:00:00",
+true,
+"call mum about the 3 tickets"
+]
+],
+[
+"2026-12-31T21:40:00",
+"finish lab report by Friday 5pm",
+[
+"2027-01-01T17:00:00",
+true,
+"finish lab report"
+]
+],
+[
+"2026-12-31T21:40:00",
+"buy 2 apples",
+null
+],
+[
+"2026-12-31T21:40:00",
+"meet 10 people",
+null
+],
+[
+"2026-12-31T21:40:00",
+"may the force",
+null
+],
+[
+"2026-12-31T21:40:00",
+"sun cream",
+null
+],
+[
+"2026-12-31T21:40:00",
+"submit on the 1st of february, please",
+[
+"2027-02-01T00:00:00",
+false,
+"submit, please"
+]
+],
+[
+"2026-12-31T21:40:00",
+"before 3pm tomorrow",
+[
+"2027-01-01T15:00:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"read chapter 5",
+null
+],
+[
+"2026-12-31T21:40:00",
+"pay rent on 1/2/2027",
+[
+"2027-02-01T00:00:00",
+false,
+"pay rent"
+]
+],
+[
+"2026-12-31T21:40:00",
+"gym at 6.30pm",
+[
+"2027-01-01T18:30:00",
+true,
+"gym"
+]
+],
+[
+"2026-12-31T21:40:00",
+"week 3 notes",
+null
+],
+[
+"2026-12-31T21:40:00",
+"24 december party",
+[
+"2027-12-24T00:00:00",
+false,
+"party"
+]
+],
+[
+"2026-12-31T21:40:00",
+"every day at 9",
+[
+"2027-01-01T09:00:00",
+true,
+"every day"
+]
+],
+[
+"2026-12-31T21:40:00",
+"mon",
+null
+],
+[
+"2026-12-31T21:40:00",
+"the report is due",
+null
+],
+[
+"2026-12-31T21:40:00",
+"10:30:00",
+[
+"2026-12-31T22:30:00",
+true,
+""
+]
+],
+[
+"2026-12-31T21:40:00",
+"in forty five minutes",
+[
+"2026-12-31T22:25:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"in 20 minutes",
+[
+"2027-03-03T00:25:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"in an hour",
+[
+"2027-03-03T01:05:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"in half an hour",
+[
+"2027-03-03T00:35:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"in 2 hours and 30 minutes",
+[
+"2027-03-03T02:35:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"in 1.5 hours",
+[
+"2027-03-03T01:35:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"in a couple of days",
+[
+"2027-03-05T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"in 3 days at 4pm",
+[
+"2027-03-06T16:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"two weeks from now",
+[
+"2027-03-17T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"2026-12-28",
+[
+"2026-12-28T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"2026-12-28T17:30",
+[
+"2026-12-28T17:30:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"on 3 January",
+[
+"2028-01-03T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"3rd of Jan 2027 at 14:00",
+[
+"2027-01-03T14:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"the 5th of march",
+[
+"2027-03-05T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"January 3",
+[
+"2028-01-03T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"Dec 24",
+[
+"2027-12-24T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"sept 9 2027",
+[
+"2027-09-09T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"25/12",
+[
+"2027-12-25T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"3/1 at 9",
+[
+"2028-01-03T09:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"31/2",
+null
+],
+[
+"2027-03-03T00:05:00",
+"tomorrow",
+[
+"2027-03-04T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"day after tomorrow",
+[
+"2027-03-05T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"the day after tomorrow at noon",
+[
+"2027-03-05T12:00:00",
+true,
+"the"
+]
+],
+[
+"2027-03-03T00:05:00",
+"today",
+[
+"2027-03-03T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"tonight",
+[
+"2027-03-03T20:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"tonight at 9",
+[
+"2027-03-03T21:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"next week",
+[
+"2027-03-10T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"friday",
+[
+"2027-03-05T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"this friday 5pm",
+[
+"2027-03-05T17:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"next monday at 10",
+[
+"2027-03-08T10:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"by fri",
+[
+"2027-03-05T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"on Tues at 6",
+[
+"2027-03-09T18:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"next wed",
+[
+"2027-03-10T00:00:00",
+false,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"at 5",
+[
+"2027-03-03T05:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"at five",
+[
+"2027-03-03T05:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"at 7 o'clock",
+[
+"2027-03-03T07:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"5pm",
+[
+"2027-03-03T17:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"5:30 p.m.",
+[
+"2027-03-03T17:30:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"12am",
+[
+"2027-03-04T00:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"12 pm",
+[
+"2027-03-03T12:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"13pm",
+null
+],
+[
+"2027-03-03T00:05:00",
+"17:45",
+[
+"2027-03-03T17:45:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"07:15",
+[
+"2027-03-03T07:15:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"at 25:00",
+null
+],
+[
+"2027-03-03T00:05:00",
+"noon",
+[
+"2027-03-03T12:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"midnight",
+[
+"2027-03-04T00:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"in the morning",
+[
+"2027-03-03T09:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"tomorrow morning",
+[
+"2027-03-04T09:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"this evening",
+[
+"2027-03-03T18:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"monday night at 8",
+[
+"2027-03-08T20:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"at 8 in the evening",
+[
+"2027-03-03T20:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"8:30 tomorrow",
+[
+"2027-03-04T08:30:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"call mum at 5 about the 3 tickets",
+[
+"2027-03-03T05:00:00",
+true,
+"call mum about the 3 tickets"
+]
+],
+[
+"2027-03-03T00:05:00",
+"finish lab report by Friday 5pm",
+[
+"2027-03-05T17:00:00",
+true,
+"finish lab report"
+]
+],
+[
+"2027-03-03T00:05:00",
+"buy 2 apples",
+null
+],
+[
+"2027-03-03T00:05:00",
+"meet 10 people",
+null
+],
+[
+"2027-03-03T00:05:00",
+"may the force",
+null
+],
+[
+"2027-03-03T00:05:00",
+"sun cream",
+null
+],
+[
+"2027-03-03T00:05:00",
+"submit on the 1st of february, please",
+[
+"2028-02-01T00:00:00",
+false,
+"submit, please"
+]
+],
+[
+"2027-03-03T00:05:00",
+"before 3pm tomorrow",
+[
+"2027-03-04T15:00:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"read chapter 5",
+null
+],
+[
+"2027-03-03T00:05:00",
+"pay rent on 1/2/2027",
+[
+"2027-02-01T00:00:00",
+false,
+"pay rent"
+]
+],
+[
+"2027-03-03T00:05:00",
+"gym at 6.30pm",
+[
+"2027-03-03T18:30:00",
+true,
+"gym"
+]
+],
+[
+"2027-03-03T00:05:00",
+"week 3 notes",
+null
+],
+[
+"2027-03-03T00:05:00",
+"24 december party",
+[
+"2027-12-24T00:00:00",
+false,
+"party"
+]
+],
+[
+"2027-03-03T00:05:00",
+"every day at 9",
+[
+"2027-03-03T09:00:00",
+true,
+"every day"
+]
+],
+[
+"2027-03-03T00:05:00",
+"mon",
+null
+],
+[
+"2027-03-03T00:05:00",
+"the report is due",
+null
+],
+[
+"2027-03-03T00:05:00",
+"10:30:00",
+[
+"2027-03-03T10:30:00",
+true,
+""
+]
+],
+[
+"2027-03-03T00:05:00",
+"in forty five minutes",
+[
+"2027-03-03T00:50:00",
+true,
+""
+]
+]
+],
+"commands": [
+{
+"text": "hey molly, add task finish lab report by Friday 5pm",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Finish lab report",
+"when": "2027-01-01T17:00"
+},
+"reply": null
+},
+{
+"text": "add a task buy milk",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Buy milk"
+},
+"reply": null
+},
+{
+"text": "create a new todo called ring the bank tomorrow",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Ring the bank",
+"when": "2026-12-26"
+},
+"reply": null
+},
+{
+"text": "task: water plants",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Water plants"
+},
+"reply": null
+},
+{
+"text": "put eggs on my to-do list",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Eggs"
+},
+"reply": null
+},
+{
+"text": "add wash the car to my tasks for saturday",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Wash the car",
+"when": "2026-12-26"
+},
+"reply": null
+},
+{
+"text": "had task finish essay by monday",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Finish essay",
+"when": "2026-12-28"
+},
+"reply": null
+},
+{
+"text": "list my tasks",
+"stop": false,
+"resume": false,
+"tool": "list_tasks",
+"args": {},
+"reply": null
+},
+{
+"text": "show me my open tasks",
+"stop": false,
+"resume": false,
+"tool": "list_tasks",
+"args": {},
+"reply": null
+},
+{
+"text": "what are my tasks?",
+"stop": false,
+"resume": false,
+"tool": "list_tasks",
+"args": {},
+"reply": null
+},
+{
+"text": "tasks",
+"stop": false,
+"resume": false,
+"tool": "list_tasks",
+"args": {},
+"reply": null
+},
+{
+"text": "to-do list",
+"stop": false,
+"resume": false,
+"tool": "list_tasks",
+"args": {},
+"reply": null
+},
+{
+"text": "what do I have to do",
+"stop": false,
+"resume": false,
+"tool": "list_tasks",
+"args": {},
+"reply": null
+},
+{
+"text": "list reminders",
+"stop": false,
+"resume": false,
+"tool": "list_reminders",
+"args": {},
+"reply": null
+},
+{
+"text": "what are my reminders",
+"stop": false,
+"resume": false,
+"tool": "list_reminders",
+"args": {},
+"reply": null
+},
+{
+"text": "what's on today",
+"stop": false,
+"resume": false,
+"tool": "today",
+"args": {},
+"reply": null
+},
+{
+"text": "what do i have today",
+"stop": false,
+"resume": false,
+"tool": "today",
+"args": {},
+"reply": null
+},
+{
+"text": "brief me",
+"stop": false,
+"resume": false,
+"tool": "today",
+"args": {},
+"reply": null
+},
+{
+"text": "agenda",
+"stop": false,
+"resume": false,
+"tool": "today",
+"args": {},
+"reply": null
+},
+{
+"text": "what's on my plate",
+"stop": false,
+"resume": false,
+"tool": "today",
+"args": {},
+"reply": null
+},
+{
+"text": "what do you remember",
+"stop": false,
+"resume": false,
+"tool": "list_memories",
+"args": {},
+"reply": null
+},
+{
+"text": "what do you know about me",
+"stop": false,
+"resume": false,
+"tool": "list_memories",
+"args": {},
+"reply": null
+},
+{
+"text": "show my memories",
+"stop": false,
+"resume": false,
+"tool": "list_memories",
+"args": {},
+"reply": null
+},
+{
+"text": "mark lab report as done",
+"stop": false,
+"resume": false,
+"tool": "complete_task",
+"args": {
+"title": "lab report"
+},
+"reply": null
+},
+{
+"text": "mark the task lab report done",
+"stop": false,
+"resume": false,
+"tool": "complete_task",
+"args": {
+"title": "lab report"
+},
+"reply": null
+},
+{
+"text": "set essay to finished",
+"stop": false,
+"resume": false,
+"tool": "complete_task",
+"args": {
+"title": "essay"
+},
+"reply": null
+},
+{
+"text": "complete task essay",
+"stop": false,
+"resume": false,
+"tool": "complete_task",
+"args": {
+"title": "essay"
+},
+"reply": null
+},
+{
+"text": "finish my task: essay",
+"stop": false,
+"resume": false,
+"tool": "complete_task",
+"args": {
+"title": "essay"
+},
+"reply": null
+},
+{
+"text": "tick off task milk",
+"stop": false,
+"resume": false,
+"tool": "complete_task",
+"args": {
+"title": "milk"
+},
+"reply": null
+},
+{
+"text": "delete task lab report",
+"stop": false,
+"resume": false,
+"tool": "delete_task",
+"args": {
+"title": "lab report"
+},
+"reply": null
+},
+{
+"text": "remove the task milk",
+"stop": false,
+"resume": false,
+"tool": "delete_task",
+"args": {
+"title": "milk"
+},
+"reply": null
+},
+{
+"text": "cancel reminder call mum",
+"stop": false,
+"resume": false,
+"tool": "cancel_reminder",
+"args": {
+"text": "call mum"
+},
+"reply": null
+},
+{
+"text": "delete the reminder to call mum",
+"stop": false,
+"resume": false,
+"tool": "cancel_reminder",
+"args": {
+"text": "call mum"
+},
+"reply": null
+},
+{
+"text": "remember that my studio group meets on Tuesdays",
+"stop": false,
+"resume": false,
+"tool": "remember",
+"args": {
+"fact": "my studio group meets on Tuesdays"
+},
+"reply": null
+},
+{
+"text": "remember: locker code is 12",
+"stop": false,
+"resume": false,
+"tool": "remember",
+"args": {
+"fact": "locker code is 12"
+},
+"reply": null
+},
+{
+"text": "remember to buy milk",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "remember when we met",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "forget about studio group",
+"stop": false,
+"resume": false,
+"tool": "forget",
+"args": {
+"fact": "studio group"
+},
+"reply": null
+},
+{
+"text": "forget that code",
+"stop": false,
+"resume": false,
+"tool": "forget",
+"args": {
+"fact": "code"
+},
+"reply": null
+},
+{
+"text": "search history for lab report",
+"stop": false,
+"resume": false,
+"tool": "search_history",
+"args": {
+"query": "lab report"
+},
+"reply": null
+},
+{
+"text": "search my chats about thermo",
+"stop": false,
+"resume": false,
+"tool": "search_history",
+"args": {
+"query": "thermo"
+},
+"reply": null
+},
+{
+"text": "search conversations for x y",
+"stop": false,
+"resume": false,
+"tool": "search_history",
+"args": {
+"query": "x y"
+},
+"reply": null
+},
+{
+"text": "search whatsapp for deposit",
+"stop": false,
+"resume": false,
+"tool": "search_whatsapp",
+"args": {
+"query": "deposit"
+},
+"reply": null
+},
+{
+"text": "check my whatsapp messages for the code",
+"stop": false,
+"resume": false,
+"tool": "search_whatsapp",
+"args": {
+"query": "the code"
+},
+"reply": null
+},
+{
+"text": "remind me to call mum tomorrow at 7pm",
+"stop": false,
+"resume": false,
+"tool": "set_reminder",
+"args": {
+"text": "Call mum",
+"when": "2026-12-26T19:00"
+},
+"reply": null
+},
+{
+"text": "remind me every weekday at 9am to check email",
+"stop": false,
+"resume": false,
+"tool": "set_reminder",
+"args": {
+"text": "Check email",
+"when": "weekdays 2026-12-26T09:00"
+},
+"reply": null
+},
+{
+"text": "remind me in 20 minutes",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": "What should I remind you about?"
+},
+{
+"text": "remind me to stretch",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": "When should I remind you? For example: \"remind me to stretch tomorrow at 9am\"."
+},
+{
+"text": "remind me every monday to post",
+"stop": false,
+"resume": false,
+"tool": "set_reminder",
+"args": {
+"text": "Post",
+"when": "weekly 2026-12-28"
+},
+"reply": null
+},
+{
+"text": "set a reminder for 5pm to leave",
+"stop": false,
+"resume": false,
+"tool": "set_reminder",
+"args": {
+"text": "To leave",
+"when": "2026-12-25T17:00"
+},
+"reply": null
+},
+{
+"text": "remind me daily to drink water",
+"stop": false,
+"resume": false,
+"tool": "set_reminder",
+"args": {
+"text": "Drink water",
+"when": "daily 9am"
+},
+"reply": null
+},
+{
+"text": "remind me every morning to stretch",
+"stop": false,
+"resume": false,
+"tool": "set_reminder",
+"args": {
+"text": "Stretch",
+"when": "daily 2026-12-26T09:00"
+},
+"reply": null
+},
+{
+"text": "add reminder: dentist on 3 january at 14:00",
+"stop": false,
+"resume": false,
+"tool": "set_reminder",
+"args": {
+"text": "Dentist",
+"when": "2027-01-03T14:00"
+},
+"reply": null
+},
+{
+"text": "remind me",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": "What should I remind you about?"
+},
+{
+"text": "remind me at 6 that dinner is ready",
+"stop": false,
+"resume": false,
+"tool": "set_reminder",
+"args": {
+"text": "Dinner is ready",
+"when": "2026-12-25T18:00"
+},
+"reply": null
+},
+{
+"text": "help",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": "HELP"
+},
+{
+"text": "what can you do",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": "HELP"
+},
+{
+"text": "commands",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": "HELP"
+},
+{
+"text": "explain entropy",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "can you please list my tasks",
+"stop": false,
+"resume": false,
+"tool": "list_tasks",
+"args": {},
+"reply": null
+},
+{
+"text": "molly",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "could you add task call Sam",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Call Sam"
+},
+"reply": null
+},
+{
+"text": "write an essay about tasks",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "add task",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "new task  buy   bread  tomorrow  ",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Buy bread",
+"when": "2026-12-26"
+},
+"reply": null
+},
+{
+"text": "Add task “quotes” by friday",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "“quotes”",
+"when": "2027-01-01"
+},
+"reply": null
+},
+{
+"text": "what tasks do i have to do",
+"stop": false,
+"resume": false,
+"tool": "list_tasks",
+"args": {},
+"reply": null
+},
+{
+"text": "resume",
+"stop": false,
+"resume": true,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "stop",
+"stop": true,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "halt everything now",
+"stop": true,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "stop it",
+"stop": true,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "cancel everything",
+"stop": true,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "resume molly",
+"stop": false,
+"resume": true,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "I finished the report",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "what is my briefing",
+"stop": false,
+"resume": false,
+"tool": null,
+"args": {},
+"reply": null
+},
+{
+"text": "today's agenda",
+"stop": false,
+"resume": false,
+"tool": "today",
+"args": {},
+"reply": null
+},
+{
+"text": "add task email Bob's boss at noon",
+"stop": false,
+"resume": false,
+"tool": "add_task",
+"args": {
+"title": "Email Bob's boss",
+"when": "2026-12-25T12:00"
+},
+"reply": null
+},
+{
+"text": "remind me weekly on friday at 4 to submit hours",
+"stop": false,
+"resume": false,
+"tool": "set_reminder",
+"args": {
+"text": "Submit hours",
+"when": "weekly 2027-01-01T16:00"
+},
+"reply": null
+}
+],
+"repeats": [
+[
+"2026-12-25T09:00",
+"daily",
+"2026-12-25T09:00",
+"2026-12-26T09:00"
+],
+[
+"2026-12-25T09:00",
+"weekdays",
+"2026-12-25T10:00",
+"2026-12-28T09:00"
+],
+[
+"2026-12-01T18:30",
+"weekly",
+"2026-12-25T10:00",
+"2026-12-29T18:30"
+],
+[
+"2026-12-26T08:00",
+"weekdays",
+"2026-12-20T08:00",
+"2026-12-28T08:00"
+],
+[
+"2025-01-01T07:00",
+"daily",
+"2026-12-25T06:59",
+"2026-12-25T07:00"
+]
+]
+}

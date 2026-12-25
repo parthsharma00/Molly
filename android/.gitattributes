@@ -1,0 +1,2 @@
+# The Windows launcher needs Windows line endings.
+gradlew.bat text eol=crlf

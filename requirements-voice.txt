@@ -1,0 +1,2 @@
+faster-qwen3-tts==0.5.4
+transformers==5.15.1  # newer 5.x releases break qwen-tts-hf 0.1.1

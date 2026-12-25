@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Molly</string>
+    <color name="brand">#1F6B4F</color>
+    <style name="Molly" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Molly.Panel" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+    </style>
+</resources>

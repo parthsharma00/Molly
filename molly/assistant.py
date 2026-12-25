@@ -20,7 +20,7 @@ from .llm import ModelUnavailable, Ollama
 from .persona import Persona
 from .scheduler import Scheduler
 from .store import Store, parse_iso
-from .tools import Actions, local_tools
+from .tools import Actions, ToolError, describe_reminder, describe_task, local_tools, users_time
 from .when import clock
 
 log = logging.getLogger(__name__)
@@ -28,6 +28,7 @@ MAX_TOOL_ROUNDS = 5
 CONTEXT_CHARS = 12_000
 HISTORY_TURNS = 12
 TOOL_CHARS = 1500  # of each tool result the model sees
+AGENDA = 12  # tasks and reminders the model is always told about
 
 SYSTEM = """You are Molly, the user's personal assistant running privately on their Windows laptop.
 It is {now}.
@@ -37,7 +38,9 @@ Reply in plain, friendly, concise sentences, because replies may be read aloud. 
 Use your tools for tasks, reminders, saved facts, past conversations and the connected services below.
 - To add, change, finish or remove something, call the tool now, in this turn. This includes indirect requests, such as "I need to X by Friday, keep track of it" (add_task) and "I finished X" (complete_task). To correct or move a task, use update_task, never delete_task.
 - Never say something is saved, tracked, set, sent, started or done unless a tool result in this turn confirms it. If a tool reports a problem, explain it.
-- For questions about their tasks or reminders, call the matching list tool again, because the list may have changed.
+- Answer questions about their tasks and reminders from the lists below, which are up to date.
+
+{agenda}
 
 Other services, exactly as they are right now:
 {services}
@@ -75,12 +78,18 @@ _REMOVE = re.compile(r"\b(?:delet\w*|remov\w*|cancel\w*|drop|scrap|clear|erase|b
 REMOVERS = {"delete_task", "cancel_reminder", "forget", "stop_claude_work"}
 
 
+# A model that has seen "Added task: X" in the conversation may just write it, instead of doing it.
+_ECHO = re.compile(r"^\W*(?:(?:added|updated|completed|deleted|removed|cancell?ed|changed|moved|renamed|saved|marked|created|finished)"
+                   r"(?: the| your| a| an)? (?:task|reminder|to-?do|memory|fact)s?\b|(?:task|reminder)s? (?:added|updated|completed|deleted|"
+                   r"removed|set|changed|cancell?ed|created)\b|forgotten:)", re.I)
+
+
 def claims_action(text: str, done: set[str] = frozenset()) -> bool:
     """True if the reply opens by claiming something that no tool in `done` did."""
     opening = text.strip()[:160].replace("\u2019", "'")
     if _OUTSIDE.search(opening) or (_SESSION.search(opening) and not done & _ENDS_SESSION):
         return True
-    return not done and bool(CLAIM.search(opening))
+    return not done and bool(CLAIM.search(opening) or _ECHO.search(opening))
 
 
 class Voice(Protocol):
@@ -133,7 +142,7 @@ class Assistant:
     def close(self) -> None:
         self.control._listeners.clear()  # quitting is not the user pressing Stop
         self.control.stop()
-        self.claude.runner.stop_all()
+        self.claude.close()
         self.scheduler.close()
         self._jobs.put(None)
         if self._worker.is_alive():
@@ -238,6 +247,8 @@ class Assistant:
                 return
             if u.route:
                 ok, message = self._call(job, calls, u.route.tool, u.route.args)
+                for route in u.more if ok else []:  # "add milk and remind me to call Sam"
+                    message += "\n" + self._call(job, calls, route.tool, route.args)[1]
                 if ok or not u.soft:
                     if not ok and u.route.tool == "start_claude_work" and not self.config.claude_work:
                         u.route.pending = ("connect_claude_work", u.route.args)
@@ -317,12 +328,19 @@ class Assistant:
                 for call in reply["tool_calls"]:
                     name, args = call["function"]["name"], call["function"].get("arguments") or {}
                     if name in REMOVERS and not _REMOVE.search(job.text):
-                        result = ("Not done: the user did not ask to remove anything. If they are correcting or moving something, "
-                                  "use update_task or update_reminder.")
+                        result = ("Not done, because the user did not ask to remove anything. If they have finished or already got it, use "
+                                  "complete_task. If they are correcting or moving it, use update_task or update_reminder.")
+                        calls.append({"name": name, "arguments": args, "ok": False, "result": result})
                     elif any(c["ok"] and c["name"] == name and c["arguments"] == args for c in calls) and not self.actions.tools[name].read_only:
                         result = "Already done in this turn. Do not repeat it."
                     else:
-                        _, result = self._call(job, calls, name, args)
+                        try:
+                            if args.get("when"):
+                                args = {**args, "when": users_time(str(args["when"]), u.text)}
+                            _, result = self._call(job, calls, name, args)
+                        except ToolError as exc:
+                            result = str(exc)
+                            calls.append({"name": name, "arguments": args, "ok": False, "result": result})
                     turn.append({"role": "tool", "tool_name": name, "content": str(result)[:TOOL_CHARS]})
                     self.emit("changed", {})
                 new = calls[before:]
@@ -406,9 +424,17 @@ class Assistant:
         style = self.persona.guidance(request)
         facts = "\n".join(f"- {m['text']}" for m in self.store.memories()[-50:])
         return {"role": "system", "content": SYSTEM.format(
-            now=f"{now:%A}, {now.day} {now:%B %Y}, {clock(now)}", services=self.services.lines(),
+            now=f"{now:%A}, {now.day} {now:%B %Y}, {clock(now)}", services=self.services.lines(), agenda=self._agenda(),
             style=f"\n{style}" if style else "",
             memories=f"\nFacts the user asked you to remember:\n{facts}" if facts else "")}
+
+    def _agenda(self) -> str:
+        tasks, reminders = self.store.tasks(), self.store.reminders()
+        lines = [f"Open tasks{f' ({AGENDA} of {len(tasks)}, soonest first)' if len(tasks) > AGENDA else ''}:" if tasks else "They have no open tasks."]
+        lines += [f"- {describe_task(t)}" for t in tasks[:AGENDA]]
+        if reminders:
+            lines += ["Reminders:", *(f"- {describe_reminder(r)}" for r in reminders[:AGENDA])]
+        return "\n".join(lines)
 
     def _claude_finished(self, run: dict[str, Any]) -> None:
         """Called on the session's own thread. The chat message waits its turn, so it never lands inside another answer."""

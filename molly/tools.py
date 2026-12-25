@@ -134,6 +134,33 @@ def _strict_when(text: str) -> When:
     return found
 
 
+def users_time(when: str, text: str) -> str:
+    """`when` as the model gave it, checked against what the user said in `text`.
+
+    The model is told to copy the user's words. When it works out a date itself it is often wrong by a day or a week,
+    so a date that matches nothing the user said is replaced by their own words, or refused if they gave several.
+    """
+    repeat, bare = parse_repeat(when)
+    if repeat and not parse_repeat(text)[0]:  # it added "every day" by itself
+        when = bare.strip()
+    if when.lower() in text.lower():
+        return when
+    said, rest = [], parse_repeat(text)[1]
+    for _ in range(5):
+        if not (found := parse_when(rest)):
+            break
+        if not any(s.at == found.at for s in said):  # "Wednesday 30 December" names one day twice
+            said.append(found)
+        rest = found.rest
+    given = parse_when(parse_repeat(when)[1])
+    if not said or (given and any(given.at == s.at and given.has_time == s.has_time for s in said)):
+        return when  # it matches, or the time was mentioned earlier in the conversation
+    if len(said) > 1:
+        raise ToolError(f"'{when}' doesn't match any of the times the user mentioned. Copy their exact words.")
+    own = said[0].at.strftime("%Y-%m-%dT%H:%M" if said[0].has_time else "%Y-%m-%d")
+    return f"{repeat} {own}" if repeat and parse_repeat(when)[0] else own
+
+
 def _find(rows: list[dict], key: str, text: str, what: str) -> dict:
     """The one row matching text. Refuses to guess between several."""
     wanted = text.lower().strip(" .\"'")

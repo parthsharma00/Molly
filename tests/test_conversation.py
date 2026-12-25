@@ -14,6 +14,7 @@ from molly.assistant import Assistant, claims_action
 from molly.claude_code import clean_environment
 from molly.config import Config
 from molly.store import Store, iso
+from molly.tools import users_time
 from test_core import FakeModel, FakeVoice, call, wait
 
 FAKE = [sys.executable, str(Path(__file__).parent / "fake_claude.py")]
@@ -209,7 +210,8 @@ def test_model_cannot_delete_what_the_user_only_corrected(talk):
     t("add task essay")
     t("hmm the essay needs a different plan")
     assert len(t.store.tasks()) == 1
-    assert t.turn("hmm the essay needs a different plan")["action"] is None
+    turn = t.turn("hmm the essay needs a different plan")
+    assert (turn["action"], turn["ok"]) == ("delete_task", 0) and "did not ask to remove" in turn["calls"]
 
 
 def test_a_successful_action_answers_in_the_tools_own_words(talk):
@@ -238,6 +240,71 @@ def test_an_action_is_not_repeated_to_fix_a_sentence(talk):
 ])
 def test_claims_need_a_matching_result(text, done, claim):
     assert claims_action(text, done) is claim
+
+
+def test_copied_wording_is_not_taken_for_an_action(talk):
+    t = talk(call("delete_task", title="printer paper"), {"content": "Removed task: Buy printer paper"}, call("complete_task", title="printer paper"))
+    t("add task buy printer paper")
+    assert t("oh I already got the printer paper") == "Completed task: Buy printer paper"
+    calls = json.loads(t.turn("oh I already got the printer paper")["calls"])
+    assert [(c["name"], c["ok"]) for c in calls] == [("delete_task", False), ("complete_task", True)]
+
+
+@pytest.mark.parametrize("text, claim", [("Removed task: Ink", True), ("Task added: Ink", True), ("Reminder set for 5pm.", True), ("Set theory is a branch of maths.", False),
+                                         ("Finished goods are ready to sell.", False), ("Moved by the music, she cried.", False)])
+def test_echoes_of_results(text, claim):
+    assert claims_action(text) is claim
+
+
+def test_the_model_always_knows_the_current_tasks(talk):
+    t = talk({"content": "The tax form."}, {"content": "Nothing."})
+    t("add task tax form by tomorrow")
+    t("which of my tasks is most urgent")
+    assert "Tax form (due tomorrow)" in t.a.llm.seen[0][0]["content"]
+    t("I've finished it")
+    t("and what is left for me")
+    assert "They have no open tasks." in t.a.llm.seen[1][0]["content"]
+
+
+@pytest.mark.parametrize("given, text, result", [
+    ("Wednesday", "it moved to Wednesday", "Wednesday"),  # copied, as asked
+    ("2026-12-29", "it got pushed back to 30 December 2026", "2026-12-30"),  # worked out, and wrong
+    ("2026-12-30", "it got pushed back to 30 December 2026", "2026-12-30"),
+    ("every day at 9am", "remind me to stretch at 9am", "at 9am"),  # invented a repeat
+    ("weekdays 9am", "remind me every weekday at 9am", "weekdays 9am"),
+    ("Friday", "yes, add it please", "Friday"),  # said earlier
+])
+def test_dates_come_from_the_user(given, text, result):
+    assert users_time(given, text) == result
+
+
+def test_a_day_named_twice_is_one_date():
+    day = datetime.now() + timedelta(days=2)
+    assert users_time("2001-01-01", f"it moved to {day:%A} {day.day} {day:%B %Y}") == f"{day:%Y-%m-%d}"
+
+
+def test_a_date_that_matches_none_of_several_is_refused(talk):
+    t = talk(call("add_task", title="Essay", when="2031-05-05"), call("add_task", title="Essay", when="Monday"))
+    assert t("track the essay for Monday, the talk is on Friday").startswith("Added task: Essay (due ")
+    assert [(c["ok"]) for c in json.loads(t.turn("track the essay for Monday, the talk is on Friday")["calls"])] == [False, True]
+
+
+def test_two_commands_in_one_sentence(talk):
+    t = talk({"content": "When should I remind you?"})
+    reply = t("add milk to my tasks and remind me to call Sam tomorrow at 9am")
+    assert "Added task: Milk" in reply and "Reminder set: Call Sam (tomorrow at 9:00 AM)" in reply
+    assert [x["title"] for x in t.store.tasks()] == ["Milk"] and [r["text"] for r in t.store.reminders()] == ["Call Sam"]
+    t("add task bread and butter")
+    assert "Bread and butter" in [x["title"] for x in t.store.tasks()]
+    t("add eggs to my tasks and remind me to call the bank")  # the second has no time, so the model takes both
+    assert len(t.a.llm.seen) == 1 and len(t.store.tasks()) == 2
+
+
+def test_picking_a_session_by_what_it_was_about(talk):
+    t = talk(on=True)
+    t("show my claude code sessions")
+    assert "Fix login bug" in t("which one was about the login problem?")
+    assert "Bakery landing page" in t("the one with sourdough")
 
 
 # Services

@@ -207,6 +207,8 @@ class ClaudeCode(Integration):
         self._command = command
         self._live: tuple[float, dict[str, dict]] = (0, {})
         self.conversation_id = ""  # set by the assistant before each request
+        self._closing = threading.Event()
+        self._reader: threading.Thread | None = None
         self.runner = Runner(self)
 
     @property
@@ -230,14 +232,21 @@ class ClaudeCode(Integration):
         self.refresh_soon()
 
     def refresh_soon(self) -> None:
-        if self.config.claude_history:
-            threading.Thread(target=self._refresh_all, name="claude-index", daemon=True).start()
+        if self.config.claude_history and not (self._reader and self._reader.is_alive()):
+            self._reader = threading.Thread(target=self._refresh_all, name="claude-index", daemon=True)
+            self._reader.start()
 
     def _refresh_all(self) -> None:
         try:
-            self.history.refresh(lambda: not self.config.claude_history)
+            self.history.refresh(lambda: self._closing.is_set() or not self.config.claude_history)
         except Exception:
             log.exception("Could not read the Claude Code history")
+
+    def close(self) -> None:
+        self._closing.set()
+        self.runner.stop_all()
+        if self._reader:
+            self._reader.join(5)
 
     def live(self) -> dict[str, dict[str, Any]]:
         """Sessions open right now, by id. Empty if Claude Code can't say."""

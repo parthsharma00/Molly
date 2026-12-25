@@ -52,8 +52,10 @@ class Understood:
     kind: str  # new | clarification | correction | follow_up
     text: str  # the message with names put right
     app: str | None = None
+    topic: str | None = None  # when it isn't about an app
     route: Route | None = None  # certain enough to act on without the model
     soft: bool = False  # if the route fails, let the model try
+    more: list[Route] = field(default_factory=list)  # further commands in the same sentence
 
 
 _FILLER_WORDS = re.compile(r"\b(?:yes|yeah|yep|no|the|um|uh|please|i|mean|meant|said|say|it'?s|its|and|hey|hi|molly|ok|okay|what|how|about|is|in|"
@@ -83,6 +85,13 @@ _LEAD = re.compile(r"^(?:no|nope|oh|wait|sorry|actually|hmm|i mean(?:t)?|i said|
 _TAIL = re.compile(r"[\s,]*\b(?:instead|actually|rather|please|then)\s*$", re.I)
 _MOVE_NAMED = re.compile(r"(?:actually[,\s]+)?(?:change|move|push|reschedule|shift|postpone) (?:the |my )?(?P<title>.+?)(?:'s)?(?: (?:task|deadline|due date|date))*"
                          r"(?: back)? (?:to|until|for) (?P<when>.+)", re.I)
+
+_WHICH_ONE = re.compile(r"(?:which|what)(?: one| session)(?:s)? (?:was|is|were|did|had|has|talked|mentioned|dealt|where|that)(?: (?:it|we|i|you))?"
+                        r"(?: (?:about|with|on|for|to do with|mention\w*|have|had|talk\w* about))* (?P<q>.+)"
+                        r"|(?:find |show me |open )?the (?:one|session) (?:about|with|on|for|where|that)(?: (?:was|is|had|talked|mentioned|about|we|i))* (?P<q2>.+)", re.I)
+# "... and remind me to ...": a second command, not more of the first one's text.
+_SECOND = re.compile(r",?\s+and\s+(?:then\s+|also\s+|please\s+)*(?=(?:remind me|set (?:a |an )?reminder|add |create |put |mark |delete |cancel |list |show |"
+                     r"what'?s |remember that |search )\b)", re.I)
 
 _ORDINALS = {w: i for i, w in enumerate("first second third fourth fifth sixth seventh eighth ninth tenth".split())} | {"last": -1, "latest": 0, "top": 0}
 _PICK = re.compile(r"(?:what (?:about|was|is|happened in)|how about|tell me (?:more )?about|show(?: me)?|open|summari[sz]e|and)?\s*(?:the |number |#)*"
@@ -130,7 +139,7 @@ def understand(text: str, state: ConversationState, registry: Registry) -> Under
     found = names.find(said, state.current_topic)
     if found and not found.sure:
         asked = Route(reply=f"Do you mean your {found.app.label} sessions, or something in the cloud?")
-        return Understood("clarification", said, found.app.id, asked)
+        return Understood("clarification", said, found.app.id, route=asked)
     fixed = names.replace(said, found) if found else said
 
     if found and not _FILLER_WORDS.sub("", fixed.replace(found.app.label, "")):  # just the name
@@ -183,7 +192,7 @@ def _answer_pending(text: str, pending: str, args: dict[str, str], state: Conver
     if _NO.fullmatch(text):
         return Understood("follow_up", text, route=Route(reply="Okay, I've left it."))
     if pending.startswith("connect_"):
-        return Understood("follow_up", text, "claude_code", Route(pending, args)) if _YES.fullmatch(text) else None
+        return Understood("follow_up", text, "claude_code", route=Route(pending, args)) if _YES.fullmatch(text) else None
     if router.match(text) or _QUESTION.search(text) or (names.find(text) and _ASKS_SERVICE.search(text)):
         return None
     if pending == "add_task":
@@ -224,14 +233,17 @@ def _follow_up(text: str, state: ConversationState) -> Understood | None:
             item = state.items[index]
             tool = {"claude_session": "show_claude_session", "claude_run": "claude_work_status"}.get(item["kind"])
             if tool:
-                return Understood("follow_up", text, "claude_code", Route(tool, {"which": item["id"]}))
+                return Understood("follow_up", text, "claude_code", route=Route(tool, {"which": item["id"]}))
         return Understood("follow_up", text, route=Route(reply=f"That list has {len(state.items)} item{'s' if len(state.items) != 1 else ''}. Which one do you mean?"))
+    if state.items and state.items[0]["kind"] == "claude_session" and state.turn - state.entity_turn <= ENTITY_TURNS \
+            and (m := _WHICH_ONE.fullmatch(text)):
+        return Understood("follow_up", text, "claude_code", route=Route("search_claude_sessions", {"query": (m["q"] or m["q2"]).strip(" ?.")}))
     if not entity:
         return None
     kind, id = entity["kind"], entity["id"]
 
     def go(tool: str, **args: str) -> Understood:
-        return Understood("follow_up", text, "claude_code" if kind.startswith("claude") else None, Route(tool, args))
+        return Understood("follow_up", text, "claude_code" if kind.startswith("claude") else None, route=Route(tool, args))
 
     if kind.startswith("claude"):
         run = kind == "claude_run"
@@ -262,8 +274,14 @@ def _follow_up(text: str, state: ConversationState) -> Understood | None:
 
 def _request(text: str, state: ConversationState, registry: Registry, app: str | None = None, again: str = "") -> Understood:
     """A request that stands on its own once names are right."""
+    parts = _SECOND.split(text)
+    if len(parts) > 1:
+        routes = [router.match(p) for p in parts]
+        if all(r and r.tool for r in routes):
+            return Understood("new", text, route=routes[0], more=routes[1:])
+        return Understood("new", text, app)  # two requests, and not both are plain commands
     if route := router.match(text):
-        return Understood("new", text, "whatsapp" if route.tool == "search_whatsapp" else None, route)
+        return Understood("new", text, "whatsapp" if route.tool == "search_whatsapp" else None, route=route)
     if _ADD_BARE.fullmatch(text):
         return Understood("new", text, route=Route(reply="What should the task be? You can include when it's due.", pending=("add_task", {})))
     if m := _MOVE_NAMED.fullmatch(text):
@@ -273,14 +291,15 @@ def _request(text: str, state: ConversationState, registry: Registry, app: str |
         return u
     service = registry.get(app)
     if service and app not in ("claude", "claude_code") and _ASKS_SERVICE.search(text) and service.status().state is not Ready.AVAILABLE:
-        return Understood("new", text, app, Route(reply=registry.explain(app, again)))
-    short = (len(text.split()) <= 4 and not _QUESTION.search(text)) or re.search(r"\b(?:it|that|they|them|those|this|he|she)\b", text, re.I)
-    return Understood("follow_up" if state.current_topic and short and not app else "new", text, app)
+        return Understood("new", text, app, route=Route(reply=registry.explain(app, again)))
+    short = (len(text.split()) <= 4 and not _QUESTION.search(text)) or re.search(r"\b(?:it|that|they|them|those|these|this|he|she|(?:which|the|that|another) (?:one|other)s?)\b", text, re.I)
+    topic = "tasks" if not app and re.search(r"\b(?:tasks?|to-?dos?|to do|deadlines?|due|urgent|overdue|reminders?)\b", text, re.I) else None
+    return Understood("follow_up" if state.current_topic and short and not app else "new", text, app, topic)
 
 
 def _claude(text: str, registry: Registry, app: str, again: str) -> Understood | None:
     def do(tool: str, **args: str) -> Understood:
-        return Understood("new", text, "claude_code", Route(tool, {k: v for k, v in args.items() if v}))
+        return Understood("new", text, "claude_code", route=Route(tool, {k: v for k, v in args.items() if v}))
 
     if _DISCONNECT.fullmatch(text):
         return do("disconnect_claude_code")
@@ -304,7 +323,7 @@ def _claude(text: str, registry: Registry, app: str, again: str) -> Understood |
     if not ready and (_LIST_SESSIONS.search(text) or (app == "claude_code" and (again or _ASKS_SERVICE.search(text)))):
         state = registry.get("claude_code").status().state
         pending = ("connect_claude_code", {}) if state is Ready.NOT_CONFIGURED else None
-        return Understood("new", text, "claude_code", Route(reply=registry.explain("claude_code", again), pending=pending))
+        return Understood("new", text, "claude_code", route=Route(reply=registry.explain("claude_code", again), pending=pending))
     return None
 
 
@@ -321,7 +340,7 @@ def settle(state: ConversationState, u: Understood, original: str, calls: list[d
         return
     state.question = None
 
-    topic = u.app
+    topic = u.app or u.topic
     for call in calls:
         result = call["result"]
         if not call["ok"]:

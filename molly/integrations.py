@@ -59,13 +59,13 @@ class Planned(Integration):
 class WhatsAppChats(Integration):
     id = "whatsapp"
     can = "search WhatsApp chats and voice notes you have imported"
-    connect = "Import an exported chat on the WhatsApp page."
+    connect = "Import an exported chat on the Chats page."
 
     def __init__(self, store: Store):
         self.store = store
 
     def status(self) -> Status:
-        chats = self.store.query("SELECT COUNT(*) n FROM wa_chat")[0]["n"]
+        chats = self.store.query("SELECT COUNT(*) n FROM wa_chat WHERE source='whatsapp'")[0]["n"]
         if not chats:
             return Status(State.NOT_CONFIGURED, "No chats have been imported yet.")
         return Status(State.AVAILABLE, f"{chats} imported chat{'s' if chats != 1 else ''}. I can't see live messages or send any.")

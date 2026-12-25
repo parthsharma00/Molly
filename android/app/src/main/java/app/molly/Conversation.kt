@@ -69,7 +69,7 @@ private val PLANNED = mapOf(
     "meta_ads" to "report on your ads",
     "telegram" to "read or send Telegram messages",
 )
-private const val WHATSAPP = "Imported WhatsApp chats stay on your Windows computer. Search them on its WhatsApp page. I can't see live messages or send any."
+private const val WHATSAPP = "Imported WhatsApp chats stay on your Windows computer. Search them on its Chats page. I can't see live messages or send any."
 private const val NO_CLAUDE = "runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings."
 
 private fun explain(app: String, again: String): String {

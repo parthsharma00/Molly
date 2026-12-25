@@ -141,7 +141,7 @@ class Actions(private val store: Store) {
             })
         },
         Tool("search_whatsapp", "Explain where imported WhatsApp chats are.", mapOf("query" to "Keywords"), listOf("query"), true) { _, _ ->
-            "Imported WhatsApp chats stay on your Windows computer. Search them on its WhatsApp page."
+            "Imported WhatsApp chats stay on your Windows computer. Search them on its Chats page."
         },
     ).associateBy { it.name }
 

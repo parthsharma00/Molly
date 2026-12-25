@@ -49,6 +49,9 @@ POLL_S = 0.015
 
 def key_name(vk: int) -> str:
     """What this keyboard calls a key."""
+    for name, codes in TALK_KEYS.values():
+        if codes == (vk,):
+            return name
     user32 = ctypes.windll.user32
     scan = user32.MapVirtualKeyW(vk, 4)  # 4: keep the extended prefix
     buffer = ctypes.create_unicode_buffer(64)

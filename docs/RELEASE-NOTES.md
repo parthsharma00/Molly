@@ -1,0 +1,26 @@
+# Release notes
+
+## 2.0.0 (in development, not released)
+
+Synergy is now Molly: a private assistant for Windows and Android that runs on your own devices. Synergy 1.0 is kept in `legacy/synergy-v1` and under the tag `synergy-v1.0.0`.
+
+**New**
+
+- Windows app with chat, tasks, reminders, memory, activity, tray, floating overlay and push to talk
+- Local language model, speech recognition and voices, with an optional custom voice
+- Android app that works offline and syncs with Windows directly
+- Conversations that understand corrections, follow-ups and misheard names
+- School deadlines, email, timetable and Google Calendar, with a briefing and an evening review
+- Meta ads and spreadsheet reports, with approval before any change to ad spending
+- Claude Code sessions: search, summarise, start, continue and review
+- WhatsApp and Instagram imports, and a writing style learned with permission
+
+**Gone from Synergy**
+
+- Wake word, Gemini, Google speech recognition, Spotify and YouTube
+
+**Before this is released as stable**
+
+- The phone app has to be checked on a real phone
+- Speech has to be checked with a real voice
+- School, calendar and ads have to be checked with real accounts

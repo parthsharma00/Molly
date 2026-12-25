@@ -2,8 +2,13 @@
 
 A private personal assistant for Windows and Android. It runs on your own devices, costs nothing, and needs no API keys or accounts.
 
-Milestones 1 to 3 are done: the Windows foundation, voice and desktop, then the Android app, syncing between the two, and WhatsApp imports. School, email, calendar and business services are not connected yet.
+She keeps your tasks and reminders, talks and listens, follows school deadlines and your calendar, reports on your ads and sales, and works with Claude Code. The language model runs on your laptop. This is a development version: see [what has and hasn't been checked](docs/PROGRESS.md).
 
+![Today, with an advertising change waiting for approval](docs/images/today.png)
+
+Every picture here uses made-up data.
+
+- **[Connect school, your calendar, ads and Claude Code](docs/CONNECT.md)**
 - **[Install the phone app](docs/ANDROID.md)**, including what still needs checking on the real phone
 - **[Connect the phone and the laptop](docs/SYNC.md)**, at home and away
 
@@ -39,7 +44,7 @@ Right-click the Molly icon near the clock. It shows whether she is ready, listen
 | Stop only this answer | Press Stop on the floating pill, or hold Alt to say something else |
 | Stay quiet in class | Tray menu > Silent mode. Replies appear on the pill instead |
 | Stop everything | Press Stop, press Ctrl+. in the window, use the tray menu, or say "stop" |
-| Change page | Ctrl+1 to Ctrl+6 |
+| Change page | Ctrl+1 to Ctrl+9 |
 | Change model, voice, microphone, keys or overlay | Settings |
 
 These commands never need the language model:
@@ -51,6 +56,8 @@ These commands never need the language model:
 - "search history for lab report", "search WhatsApp for deposit"
 
 Type "help" for the full list. Anything else goes to the local model, which can use the same actions from ordinary sentences.
+
+Molly remembers what the conversation is about. After "add task lab report by tomorrow", you can say "actually, Friday" or "I've finished it". She also puts common mishearings right, such as "cloud code" for Claude Code, and asks when she isn't sure.
 
 ### How Stop behaves
 
@@ -86,6 +93,42 @@ To report a problem, run this in the Molly folder, speak when asked, and paste t
 ```
 .venv\Scripts\python -m molly --check-mic
 ```
+
+## School and calendar
+
+The **School** page connects eDimension, school email, a timetable and Google Calendar. Each is off until you set it up, and [the guide](docs/CONNECT.md) explains how.
+
+![The School page](docs/images/school.png)
+
+- "What is due this week?", "Did any deadline change?", "What new assignments were added?"
+- "What should I work on today?", "Which projects are unfinished?", "When am I free tomorrow?"
+- "Add lunch with Sam to my calendar tomorrow at 1pm", "Plan a study session for physics"
+
+Assignments become ordinary tasks and follow the deadline when it moves. A date that is only mentioned in an email is shown with the email's own words, and never becomes a task by itself. Every answer says when each source was last checked. If a check fails, Molly keeps the last good result and says so.
+
+A morning briefing arrives at 8:00 and an evening review at 21:00. Nothing pops up between 22:30 and 7:30. The times are in `data/config.json`.
+
+## Business
+
+The **Business** page reads Meta ads and a sales spreadsheet.
+
+![The Business page](docs/images/business.png)
+
+- "How are my ads doing?", "Compare this week with last week", "Which of my ads is best?"
+- "My sales last month", "Top products this week"
+
+The figures are worked out by code, not by the language model. Recent days are marked as incomplete, because purchases can arrive days after a click, and Molly won't judge an ad on a handful of results. She only reads the spreadsheet and never writes to it.
+
+**Changing ad spending always needs your approval.** It is off until you turn it on. Then "set the budget for Launch to 30" only makes a request, which shows the exact change on the Today page. If anything has changed by the time you approve, Molly does nothing and asks again.
+
+## Claude Code
+
+The **Claude** page lists and searches your Claude Code sessions, and can start new ones. Both are off until you turn them on.
+
+- "Show my Claude Code sessions", "Which one was about the login problem?", "Summarise the second one"
+- "Ask Claude Code to build a landing page", "Did it finish?", "Tell it to add tests"
+
+Sessions use your Claude plan. Molly checks the sign-in first, removes API keys from the session's settings, and stops a session that would be billed any other way. If your plan's limit is reached, the work waits and carries on once after the reset. In a Git project Claude works in a separate copy; in a folder without Git it can only read.
 
 ## Phone
 
@@ -192,32 +235,40 @@ Alt held → faster-whisper ──────┤
 | `molly/voice/clone.py`, `clone_worker.py` | The custom voice, in its own process and `.venv-voice` |
 | `molly/ui/` | The window, tray, settings and floating overlay |
 | `molly/startup.py`, `molly/launch.pyw` | Start with Windows |
-| `molly/integrations.py` | Where outside services plug in |
+| `molly/integrations.py` | Where outside services plug in, and what each can do right now |
+| `molly/conversation.py`, `molly/names.py` | Follow-ups, corrections and misheard names |
+| `molly/checks.py`, `molly/secrets.py` | Scheduled checks, notices and quiet hours; sign-ins in Windows Credential Manager |
+| `molly/school.py`, `molly/ics.py`, `molly/mail.py`, `molly/google.py` | School answers, calendars, school email, Google Calendar |
+| `molly/business.py`, `molly/meta_ads.py`, `molly/sheet.py` | Ads, sales, and approved spending changes |
+| `molly/claude_code.py` | Claude Code sessions |
 
-Your data is in `data/`: `molly.db`, `config.json`, logs, WhatsApp media in `whatsapp`, the phone server's key in `sync`, and one backup per day for the last seven days Molly was opened. None of it is encrypted, so anyone who can sign in to this Windows account can read it, including imported chats.
+Your data is in `data/`: `molly.db`, `config.json`, logs, WhatsApp media in `whatsapp`, the phone server's key in `sync`, and one backup per day for the last seven days Molly was opened. None of it is encrypted, so anyone who can sign in to this Windows account can read it, including imported chats. Passwords, tokens and private calendar links are not in there: Windows Credential Manager holds them.
 
 ### Adding a service
 
-Subclass `Integration` in `molly/integrations.py`, return `Tool` objects, and add it to `INTEGRATIONS`. The stop check, activity log and model access then apply automatically. Set `needs_approval=True` on anything that changes ad spending: it is blocked and logged. There is no approve button yet.
+Subclass `Integration` in `molly/integrations.py`, return `Tool` objects, and add it to the `Registry` in `molly/assistant.py`. The stop check, activity log and model access then apply automatically. Set `needs_approval=True`, with a `preview`, on anything that spends money: it waits for the user's click. For something to check on a schedule, add a `Source` from `molly/checks.py`.
 
 ### Settings only in `data/config.json`
 
-`ollama_url`, `context_tokens`, `keep_alive` (how long the model stays in graphics memory), `preload_model`, `ptt_hold_ms`, `max_recording_s`, `speech_rate` (not used by the custom voice), `fallback_voice`, `custom_voice_idle_min`, `phone_port`. Quit Molly before editing the file.
+`ollama_url`, `context_tokens`, `keep_alive` (how long the model stays in graphics memory), `preload_model`, `ptt_hold_ms`, `max_recording_s`, `speech_rate` (not used by the custom voice), `fallback_voice`, `custom_voice_idle_min`, `phone_port`, `quiet_from`, `quiet_to`, `briefing_at`, `review_at` (24-hour times, or empty for off), `claude_parallel`, `claude_timeout_min`, `claude_folder`. Quit Molly before editing the file.
 
 ## What came from Synergy
 
-[Synergy](https://github.com/parthsharma00/Synergy-AI-Voice-Assistant) is unchanged. Molly adapts these parts:
+Molly is the successor to Synergy, whose code and history are kept in [`legacy/synergy-v1`](legacy/synergy-v1) and under the tag `synergy-v1.0.0`. Molly adapts these parts:
 
 - Matching common commands locally before using a model
 - The faster-whisper setup
 - Silent mode and speech rate
 - The plug-in shape of its agents
 
-Left out: the wake word, Gemini, Google speech recognition (it sends audio online), and Spotify and YouTube. Its calendar agent is a useful reference for the Google sign-in later. Two bugs to know about in Synergy: a catch-all pattern in `core/brain.py` (`(.+)$`) sends nearly every command to Spotify, and the calendar agent says an action is "completed" when no calendar is connected.
+Left out: the wake word, Gemini, Google speech recognition (it sends audio online), and Spotify and YouTube.
 
 ## Limitations
 
-- **No outside access.** No web, email, calendar, messaging, school portals, Meta Ads, Claude sessions, file changes or computer control.
+- **School, calendar and ads were tested with made-up services**, not with a real account.
+- **Not available:** signing in to MyPortal or eDimension, handing in assignments, sending messages or email, live WhatsApp or Telegram, your website, web browsing, and controlling other apps.
+- **Email times aren't trusted.** Only the day is used, because the sender may be in another time zone.
+- **Ads: daily budgets, pausing and resuming only.** Lifetime budgets can't be changed.
 - **The model is small.** qwen3:8b can misread a request or give wrong facts. Check Activity for what was really done.
 - **A cold start is slow.** The first load after a restart took over a minute here. Molly loads the model at launch to hide this. It uses about 6 GB of graphics memory, for up to 30 minutes after the last use.
 - **Reminders on Windows need Molly running.** Missed ones appear at the next launch. The phone app fires them even when it is closed.
@@ -229,7 +280,7 @@ Left out: the wake word, Gemini, Google speech recognition (it sends audio onlin
 - **The overlay was only seen on one real screen**, at 125% scaling. A second screen was simulated. Full-screen games may cover it.
 - **The talk key and shortcut can't be detected** while an app running as administrator is in front.
 - **Task suggestions from WhatsApp go by wording alone**, so expect some misses and false alarms.
-- **WhatsApp imports were tested with made-up exports** in the known iPhone and Android layouts, not with a real one of yours.
+- **WhatsApp imports were tested with made-up exports** in the known iPhone and Android layouts, not with a real one.
 - **Piper is GPL-licensed.** That is fine for personal use, but matters if you ever distribute Molly.
 
 ## Tests
@@ -244,12 +295,6 @@ Left out: the wake word, Gemini, Google speech recognition (it sends audio onlin
 
 The phone app has its own tests, described in [docs/ANDROID.md](docs/ANDROID.md).
 
-## Next milestone
+## Licence
 
-1. **Finish the checks on the real phone** in [docs/ANDROID.md](docs/ANDROID.md).
-2. **Google Calendar, read and write.** The first real connection, and it makes Today useful.
-3. **Email and eDimension, read only.** Turn deadlines into tasks with a link to the source. MyPortal follows if its sign-in allows it.
-4. **Morning briefing.**
-5. **Claude Code sessions.** Start, list and stop sessions Molly launches, within your Pro limits.
-
-Then Meta Ads reporting, with an approval screen before any spending change.
+[MIT](LICENSE). See [what's in this version](docs/RELEASE-NOTES.md) and [what comes next](docs/PROGRESS.md).

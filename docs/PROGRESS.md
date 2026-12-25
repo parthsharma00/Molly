@@ -2,27 +2,36 @@
 
 Where the work stands, for picking it up again. Updated 25 December 2026.
 
-## Finished
+## Finished, and how each part was checked
 
-- **Windows app:** chat, tasks, reminders, memory, voice, custom voice, tray, overlay, WhatsApp imports, phone sync.
-- **Conversations:** corrections, follow-ups, pending questions, misheard names, honest service states.
-- **Claude Code:** list and search sessions on this computer, start sessions on the Claude plan, continue, stop, and review them. One real session was started, finished and continued through Molly.
-- **Android app:** all six milestone workflows, on the emulator only.
+| Part | Automated tests | Real Windows app | Android emulator | Real accounts or people |
+|---|---|---|---|---|
+| Chat, tasks, reminders, memory, corrections and follow-ups | Yes | Yes | Yes | |
+| Claude Code: list, search, start, continue | Yes | Yes | Through Windows | One real session, on the Claude plan |
+| Claude Code: carry on after a limit, finish notices, summaries, Claude.ai export | Yes | No | | No |
+| eDimension and Google Calendar links | Yes | Yes, made-up calendars | Through Windows | No |
+| School email, Google sign-in, moving events | Yes, stand-ins | No | | No |
+| Briefing and evening review | Yes | Briefing | | |
+| Meta ads and approvals | Yes | Yes, a stand-in for Meta | | No |
+| Sales spreadsheet | Yes | No | | No |
+| WhatsApp and Instagram imports, learned style | Yes | Yes, made-up chats | | No |
+| Sync between Windows and phone | Yes | Yes | Yes | No real phone |
+| Microphone, talk key, voices | Yes | Room noise only | Not tried | No |
 
-## In progress
-
-School monitoring and business reporting, on top of the shared checks, sign-in storage and approvals.
+The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 on the known requests (2 runs), and 12 of 12 on new wordings (1 run, after fixing what the first try of 9 of 12 showed).
 
 ## Next
 
-1. **Claude Code extras:** short summaries by the local model, Claude.ai export search, waiting work that carries on after the plan limit resets, a notice when a long session finishes.
-2. **School:** Outlook (classic) for school email, calendar links for eDimension, Google Calendar and timetables, "what is due" answers, morning briefing and evening review.
-3. **Business:** Meta Ads by token or exported file, period comparison, creative review, read-only spreadsheet, spending approvals.
-4. **Live check on Windows** of push to talk, overlay, typed command box and custom voice. The last run was disturbed by other heavy work.
-5. **Publish:** privacy check, push `v2/molly`, pull request, rename the repository. Release only when the criteria are met.
+1. **Live check on Windows** of push to talk, overlay, typed command box and custom voice, with no other copy of Molly running.
+2. **Check with real accounts**, starting with eDimension's calendar link: how it marks assignments is an assumption.
+3. **Website figures**, once the platform is known.
+4. **Handing in assignments** when told to, with a receipt. No safe way in has been found yet.
+5. **Release 2.0.0** when the table above has no gaps that matter. Until then this is a development version.
 
 ## Needs the owner
 
-- A Galaxy A56, for everything in the phone checklist.
-- Sign-ins: school email, eDimension, MyPortal, Google Calendar, Meta Ads, and the website.
+- A Galaxy A56, for the checklist in [ANDROID.md](ANDROID.md).
+- Sign-ins: eDimension link, school email in Outlook (classic), Google Calendar, Meta ads.
+- The website's platform, and the sales spreadsheet.
+- Speaking a few test phrases in Settings > Microphone, and holding Fn in Find my key.
 - Confirmation that the real Molly agrees, before her chats or voice are used.

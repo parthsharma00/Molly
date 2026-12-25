@@ -24,6 +24,7 @@ us very want was we well went were what when where which who why will with would
 don't didn't can't won't im dont u ur""".split())
 _PRIVATE = set("""street road avenue ave blvd boulevard lane blk block apt apartment unit floor postcode zip lorong jalan two three four five six
 seven eight nine ten eleven twelve hundred thousand million password pin""".split())
+_DANGLING = set("a an and are as at but for from i if in is my of on or so that the to was with your".split())  # a phrase cut off here is a fragment
 LONGEST = 200  # words; anything longer was probably pasted
 CROWDED = 200_000
 
@@ -98,7 +99,8 @@ class Habits:
             if 1 <= len(low) <= 4 and not (len(low) == 1 and low[0] in _COMMON):
                 found.add(" ".join(low))
             for size in range(2, min(5, len(low))):
-                found.update(" ".join(part) for part in (low[:size], low[-size:]) if not set(part) <= _COMMON)
+                found.update(" ".join(part) for part in (low[:size], low[-size:])
+                             if not set(part) <= _COMMON and part[-1] not in _DANGLING)
         for phrase in found:
             entry = self.phrases.setdefault(phrase, [0, []])
             entry[0] += 1

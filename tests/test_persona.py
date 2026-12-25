@@ -133,7 +133,9 @@ def test_expression_limits():
             h.add(text, f"2026-01-{i % days + 1:02}")
     say("can can", 5, 3), say("too rare", 4, 4), say("one day only", 9, 2), say("miss you meii", 9, 9), say("code 4821", 9, 9)
     say("see example.com", 9, 9), say("at Tuas Road", 9, 9), say("this one has five words", 9, 9), say("love Penang", 9, 9), say("sam's place", 9, 9)
+    say("one step at a time", 9, 9)
     found = {e["text"] for e in h.expressions()}
+    assert "one step at a" not in found and "step at a time" in found
     assert "can can" in found and all(1 <= len(e.split()) <= 4 for e in found)
     assert not [e for e in found for bad in ("rare", "only", "mei", "4821", "example", "road", "penang", "sam") if bad in e]
 

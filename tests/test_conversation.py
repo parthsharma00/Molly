@@ -50,11 +50,11 @@ def talk(tmp_path, monkeypatch):
             made.append(self)
 
         def __call__(self, text):
-            id = self.a.conversation_id
-            before = len(self.store.messages(id))
+            answered = lambda: self.store.query("SELECT COUNT(*) n FROM turn")[0]["n"]
+            before = answered()
             assert self.a.submit(text)
-            assert wait(lambda: len(self.store.messages(id)) >= before + 2 and self.turn(text)), f"no reply to {text!r}"
-            return next(m["text"] for m in self.store.messages(id)[before + 1:] if m["role"] == "assistant")
+            assert wait(lambda: answered() > before), f"no reply to {text!r}"
+            return [m["text"] for m in self.store.messages(self.a.conversation_id) if m["source"] == "molly"][-1]
 
         def turn(self, text):
             rows = self.store.query("SELECT t.* FROM turn t JOIN message m ON m.id=t.message_id WHERE m.text=? ORDER BY t.created_at DESC", (text,))

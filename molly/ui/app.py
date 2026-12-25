@@ -27,9 +27,10 @@ from ..voice.stt import SAMPLE_RATE
 from ..voice.tts import Speaker
 from ..whatsapp import NOTE_LIMIT_S, Transcript, WhatsApp
 from . import theme
+from .claude import ClaudePage
 from .connect import PhonePage, WhatsAppPage
 from .overlay import CommandBox, GlobalHotkey, Overlay, OverlayDirector
-from .pages import ActivityPage, ChatPage, TasksPage, TodayPage, button, label
+from .pages import ActivityPage, ChatPage, MemoryPage, Page, ScrollList, TasksPage, TodayPage, button, label
 from .settings import SettingsDialog
 
 log = logging.getLogger(__name__)
@@ -77,13 +78,13 @@ class MainWindow(QMainWindow):
         self.overlay, self.command = Overlay(config), CommandBox(config)
         self.director = OverlayDirector(self.overlay, config, lambda: self.isActiveWindow() and self.isVisible())
         self.overlay.stop_clicked.connect(self.stop_reply)
-        self.overlay.open_clicked.connect(lambda: (self.go(0), self.bring_up(), self.director.clear()))
+        self.overlay.open_clicked.connect(lambda: (self.go("Chat"), self.bring_up(), self.director.clear()))
         self.command.submitted.connect(self._command)
         self.hotkey = GlobalHotkey(self._command_key)
         self._build()
         self._build_tray()
         self._show_stopped(self.assistant.control.stopped)
-        self.go(0)
+        self.go("Chat")
 
     def start(self) -> None:
         self.speaker.start()
@@ -110,22 +111,32 @@ class MainWindow(QMainWindow):
         brand.setContentsMargins(12, 0, 0, 12)
         nav.addWidget(brand)
         self.chat, self.today = ChatPage(self.assistant), TodayPage(self.assistant)
-        self.tasks, self.activity = TasksPage(self.assistant), ActivityPage(self.assistant)
-        self.pages = QStackedWidget()
-        self.nav = []
         self.whatsapp_page = WhatsAppPage(self.assistant, self.whatsapp)
         self.phone = PhonePage(self.assistant, self.link, self.set_phone_sync)
-        for i, (name, page) in enumerate([("Chat", self.chat), ("Today", self.today), ("Tasks", self.tasks),
-                                          ("Activity", self.activity), ("WhatsApp", self.whatsapp_page),
-                                          ("Phone", self.phone)]):
+        # Every page, in order. The name is what the button says and what go() takes.
+        self.by_name: dict[str, Page] = {
+            "Chat": self.chat,
+            "Today": self.today,
+            "Tasks": TasksPage(self.assistant),
+            "Memory": MemoryPage(self.assistant),
+            "Activity": ActivityPage(self.assistant),
+            "Claude": ClaudePage(self.assistant),
+            "WhatsApp": self.whatsapp_page,
+            "Phone": self.phone,
+        }
+        self.pages = QStackedWidget()
+        self.nav: dict[str, QWidget] = {}
+        links = ScrollList(spacing=4)  # scrolls when the window is short
+        for i, (name, page) in enumerate(self.by_name.items(), 1):
             self.pages.addWidget(page)
-            b = button(name, lambda i=i: self.go(i), "nav")
+            b = button(name, lambda name=name: self.go(name), "nav")
             b.setCheckable(True)
-            b.setShortcut(f"Ctrl+{i + 1}")
-            b.setToolTip(f"Ctrl+{i + 1}")
-            self.nav.append(b)
-            nav.addWidget(b)
-        nav.addStretch()
+            if i <= 9:
+                b.setShortcut(f"Ctrl+{i}")
+                b.setToolTip(f"Ctrl+{i}")
+            self.nav[name] = b
+            links.add(b)
+        nav.addWidget(links, 1)
         self.status = label("Checking the model…", "dim", wrap=True)
         self.status.setContentsMargins(12, 0, 0, 6)
         nav.addWidget(self.status)
@@ -187,12 +198,12 @@ class MainWindow(QMainWindow):
         self.tray.show()
 
     # Actions
-    def go(self, index: int) -> None:
-        self.pages.setCurrentIndex(index)
-        for i, b in enumerate(self.nav):
-            b.setChecked(i == index)
+    def go(self, name: str) -> None:
+        self.pages.setCurrentWidget(self.by_name[name])
+        for other, b in self.nav.items():
+            b.setChecked(other == name)
         self.pages.currentWidget().refresh()
-        if index == 0:
+        if name == "Chat":
             self.chat.input.setFocus()
 
     def toggle_stop(self) -> None:
@@ -382,7 +393,7 @@ class MainWindow(QMainWindow):
             self.whatsapp_page.on_progress(data)
         elif name == "show_whatsapp":
             self.whatsapp_page.find(data["query"])
-            self.go(4)
+            self.go("WhatsApp")
             self.bring_up()
         elif name == "synced":
             self.assistant.start_remote_jobs()
@@ -405,6 +416,8 @@ class MainWindow(QMainWindow):
             self.show_notice(data["text"])
             if not self.isActiveWindow() and self.config.overlay == "never" and not self._settings:
                 self.tray.showMessage("Molly", data["text"], theme.icon())
+        elif name == "claude":  # work Molly gave to Claude Code has ended
+            self.tray.showMessage("Claude Code", data["text"], theme.icon(), 15_000)
         elif name == "reminder":
             self.tray.showMessage("Reminder", data["text"], theme.icon(), 15_000)
 

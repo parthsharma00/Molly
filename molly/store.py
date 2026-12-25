@@ -17,7 +17,6 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-SCHEMA_VERSION = 3
 
 # Entity name -> its own columns. These names are also the sync wire format.
 ENTITIES: dict[str, tuple[str, ...]] = {
@@ -140,6 +139,11 @@ CREATE TABLE claude_run (
 """
 
 
+# Entry n takes a database from version n to n+1. Only ever add to the end: people have databases at every version.
+MIGRATIONS = [DDL, DDL_2, DDL_3]
+SCHEMA_VERSION = len(MIGRATIONS)
+
+
 def iso(dt: datetime) -> str:
     """UTC with fixed-width milliseconds, so string order equals time order."""
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
@@ -162,17 +166,13 @@ class Store:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.changed = threading.Condition()  # notified after each committed change, for waiting devices
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            self.db.executescript(f"BEGIN;{DDL}{DDL_2}{DDL_3}PRAGMA user_version={SCHEMA_VERSION};COMMIT;")
-        elif version == 1:
-            self._copy_before_upgrade()
-            self.db.executescript(f"BEGIN;{DDL_2}{DDL_3}PRAGMA user_version={SCHEMA_VERSION};COMMIT;")
-        elif version == 2:
-            self._copy_before_upgrade()
-            self.db.executescript(f"BEGIN;{DDL_3}PRAGMA user_version={SCHEMA_VERSION};COMMIT;")
-        elif version > SCHEMA_VERSION:
+        if version > SCHEMA_VERSION:
             raise RuntimeError(
                 f"This database was written by a newer Molly (schema {version}). Update the app.")
+        if version < SCHEMA_VERSION:
+            if version:
+                self._copy_before_upgrade()
+            self.db.executescript(f"BEGIN;{''.join(MIGRATIONS[version:])}PRAGMA user_version={SCHEMA_VERSION};COMMIT;")
         self.device_id = self.get_meta("device_id") or ""
         if not self.device_id:
             self.device_id = f"windows-{uuid.uuid4().hex[:8]}"

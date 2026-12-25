@@ -18,8 +18,8 @@ def data_dir() -> Path:
 
 
 def models_dir() -> Path:
-    """Speech models always live with the project, even with a custom data dir."""
-    return PROJECT_ROOT / "data" / "models"
+    """Speech models live with the project, even with a custom data dir. MOLLY_MODELS points elsewhere."""
+    return Path(os.environ.get("MOLLY_MODELS") or PROJECT_ROOT / "data" / "models")
 
 
 @dataclass

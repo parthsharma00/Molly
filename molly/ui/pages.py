@@ -7,9 +7,9 @@ from typing import Any, Callable
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QStackedWidget,
-    QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+    QApplication, QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QInputDialog,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
+    QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ..assistant import Assistant
 from ..router import _reminder, _task
@@ -530,6 +530,66 @@ class TasksPage(TaskListPage):
 
 
 # Activity
+class MemoryRow(QFrame):
+    def __init__(self, page: "MemoryPage", memory: dict[str, Any]):
+        super().__init__(objectName="row")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(4, 9, 0, 9)
+        text = QVBoxLayout()
+        text.setSpacing(1)
+        text.addWidget(label(memory["text"], wrap=True))
+        text.addWidget(label(f"Saved {friendly(memory['created_at'])}", "dim"))
+        row.addLayout(text, 1)
+        row.addWidget(button("Edit", lambda: page.edit(memory), "quiet"))
+        row.addWidget(button("Forget", lambda: page.delete("memory", memory, memory["text"]), "quiet"))
+
+
+class MemoryPage(TaskListPage):
+    def __init__(self, assistant: Assistant):
+        super().__init__(assistant)
+        self.search = QLineEdit(placeholderText="Search memory", clearButtonEnabled=True)
+        self.search.setFixedWidth(260)
+        self.search.textChanged.connect(lambda: self.refresh())
+        top = QHBoxLayout()
+        top.addWidget(label("Memory", "title"))
+        top.addStretch()
+        top.addWidget(self.search)
+        self.box.addLayout(top)
+        self.box.addWidget(label("Facts you've asked Molly to remember. She uses them in her replies, and nothing is saved unless you ask.", "dim", wrap=True))
+        self.input = QLineEdit(placeholderText="My studio group meets on Tuesdays")
+        self.input.setAccessibleName("New memory")
+        self.input.returnPressed.connect(self._add)
+        add = QHBoxLayout()
+        add.addWidget(self.input, 1)
+        add.addWidget(button("Remember", self._add, "primary"))
+        self.box.addLayout(add)
+        self.box.addWidget(self.list, 1)
+        self.box.addWidget(self.undo_bar)
+
+    def _add(self) -> None:
+        if text := self.input.text().strip():
+            self.assistant.actions.run("remember", {"fact": text}, None, "manual")
+            self.input.clear()
+            self.assistant.emit("changed", {})
+        self.input.setFocus()
+
+    def edit(self, memory: dict[str, Any]) -> None:
+        text, ok = QInputDialog.getMultiLineText(self, "Edit memory", "What Molly should remember", memory["text"])
+        if ok and text.strip():
+            self.store.update("memory", memory["id"], text=text.strip())
+            self.store.log("action", f"You edited a memory: {text.strip()}")
+            self.assistant.emit("changed", {})
+
+    def refresh(self) -> None:
+        words = self.search.text().lower().split()
+        self.list.clear()
+        rows = [m for m in reversed(self.store.memories()) if all(w in m["text"].lower() for w in words)]
+        for memory in rows:
+            self.list.add(MemoryRow(self, memory))
+        if not rows:
+            self.list.add(label("Nothing matches." if words else "Nothing saved yet. Add something above, or tell Molly “remember that…”.", "dim", wrap=True))
+
+
 class ActivityPage(Page):
     def __init__(self, assistant: Assistant):
         super().__init__(assistant)

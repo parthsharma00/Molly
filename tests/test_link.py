@@ -187,7 +187,7 @@ def test_upgrade_keeps_data_and_a_copy(tmp_path):
     assert store.tasks()[0]["title"] == "Old task"
     assert store.waiting_jobs() == []
     store.close()
-    copy = sqlite3.connect(tmp_path / "backups" / "before-schema-3.db")
+    copy = sqlite3.connect(tmp_path / "backups" / f"before-schema-{store_module.SCHEMA_VERSION}.db")
     assert copy.execute("PRAGMA user_version").fetchone()[0] == 1
     copy.close()
 

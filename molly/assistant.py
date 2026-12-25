@@ -17,6 +17,7 @@ from .control import Stopped, StopControl, Token
 from .conversation import ConversationState, Understood
 from .integrations import Registry, WhatsAppChats, planned
 from .llm import ModelUnavailable, Ollama
+from .persona import Persona
 from .scheduler import Scheduler
 from .store import Store, parse_iso
 from .tools import Actions, local_tools
@@ -31,7 +32,7 @@ TOOL_CHARS = 1500  # of each tool result the model sees
 SYSTEM = """You are Molly, the user's personal assistant running privately on their Windows laptop.
 It is {now}.
 
-Reply in plain, friendly, concise sentences, because replies may be read aloud. Do not add filler or offers of further help.
+Reply in plain, friendly, concise sentences, because replies may be read aloud. Do not add filler or offers of further help.{style}
 
 Use your tools for tasks, reminders, saved facts, past conversations and the connected services below.
 - To add, change, finish or remove something, call the tool now, in this turn. This includes indirect requests, such as "I need to X by Friday, keep track of it" (add_task) and "I finished X" (complete_task). To correct or move a task, use update_task, never delete_task.
@@ -112,12 +113,13 @@ class Assistant:
         self.llm = llm or Ollama(config)
         self.control = StopControl(store.get_meta("stopped") == "1")
         self.control.subscribe(self._on_control)
+        self.persona = Persona(store, config)
         self.claude = ClaudeCode(store, config, self.control, self._claude_finished)
         self.services = Registry([self.claude, WhatsAppChats(store), *planned()])
         self.actions = Actions(store, self.control, local_tools(store) + self.services.tools() + self.claude.switches())
         self.scheduler = Scheduler(store, self.control, self._on_reminder)
         self.conversation_id = store.latest_conversation() or self._create_conversation()
-        self._jobs: queue.Queue[Job | None] = queue.Queue()
+        self._jobs: queue.Queue[Job | dict[str, Any] | None] = queue.Queue()  # a dict is finished Claude work to announce
         self._remote: set[str] = set()  # synced jobs already in the queue
         self._worker = threading.Thread(target=self._work, name="assistant", daemon=True)
 
@@ -199,6 +201,9 @@ class Assistant:
     # Worker
     def _work(self) -> None:
         while (job := self._jobs.get()) is not None:
+            if isinstance(job, dict):
+                self._announce(job)
+                continue
             if job.token.cancelled or (job.remote_id and not self.store.claim_job(job.remote_id)):
                 self._remote.discard(job.remote_id)
                 continue
@@ -290,7 +295,7 @@ class Assistant:
             for round in range(MAX_TOOL_ROUNDS + 1):
                 # On the last round, offer no tools so the model has to answer.
                 tools = self.actions.schemas(topics) if round < MAX_TOOL_ROUNDS else []
-                reply = self.llm.chat([self._system(), *context, *note, *turn, *([] if did() else correction)], tools, job.token, on_text)
+                reply = self.llm.chat([self._system(u.text), *context, *note, *turn, *([] if did() else correction)], tools, job.token, on_text)
                 turn.append(reply)
                 if not reply.get("tool_calls"):
                     if not untrue(reply["content"]):
@@ -396,14 +401,21 @@ class Assistant:
             facts.append(f"\"It\" most likely means the {state.entity['kind'].replace('_', ' ')} \"{state.entity['title']}\".")
         return [{"role": "system", "content": " ".join(facts)}] if facts else []
 
-    def _system(self) -> dict[str, str]:
+    def _system(self, request: str) -> dict[str, str]:
         now = datetime.now().astimezone()
+        style = self.persona.guidance(request)
         facts = "\n".join(f"- {m['text']}" for m in self.store.memories()[-50:])
         return {"role": "system", "content": SYSTEM.format(
             now=f"{now:%A}, {now.day} {now:%B %Y}, {clock(now)}", services=self.services.lines(),
+            style=f"\n{style}" if style else "",
             memories=f"\nFacts the user asked you to remember:\n{facts}" if facts else "")}
 
     def _claude_finished(self, run: dict[str, Any]) -> None:
+        """Called on the session's own thread. The chat message waits its turn, so it never lands inside another answer."""
+        self.emit("claude", {"text": describe_run(run).splitlines()[0], "status": run["status"]})
+        self._jobs.put(run)
+
+    def _announce(self, run: dict[str, Any]) -> None:
         """A session Molly started has ended. Say so in the conversation that asked for it."""
         text = describe_run(run)
         self._save("assistant", text, "claude", run["conversation_id"])
@@ -412,7 +424,6 @@ class Assistant:
         state.entity_turn, state.items, state.last_tool_result = state.turn, [], text[:500]
         state.current_topic = state.current_topic or "claude_code"
         self.store.save_state(run["conversation_id"], state.dump())
-        self.emit("claude", {"text": text.splitlines()[0], "status": run["status"]})
         self.emit("changed", {})
 
     # Stop and reminders
@@ -427,16 +438,21 @@ class Assistant:
         if stopped:
             if self.voice:
                 self.voice.cancel()
-            dropped = 0
+            dropped, announcements = 0, []
             while True:
                 try:
                     job = self._jobs.get_nowait()
                 except queue.Empty:
                     break
+                if isinstance(job, dict):  # already happened, so still worth saying
+                    announcements.append(job)
+                    continue
                 if job and job.remote_id:  # still marked as waiting, so Resume picks it up again
                     self._remote.discard(job.remote_id)
                     continue
                 dropped += job is not None
+            for run in announcements:
+                self._jobs.put(run)
             detail = f"{dropped} waiting request(s) dropped" if dropped else ""
             self.store.log("control", "Stopped", detail, "stopped")
         else:

@@ -139,8 +139,27 @@ CREATE TABLE claude_run (
 """
 
 
+# Also local only: what outside sources last said, what the user was told, and actions waiting for approval.
+DDL_CHECKS = """
+CREATE TABLE source_item (
+  source TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+  due TEXT, starts TEXT, ends TEXT, link TEXT NOT NULL DEFAULT '', sender TEXT NOT NULL DEFAULT '', grp TEXT NOT NULL DEFAULT '',
+  at TEXT, first_seen TEXT NOT NULL, changed_at TEXT, changes TEXT NOT NULL DEFAULT '[]', gone_at TEXT,
+  status TEXT NOT NULL DEFAULT 'new', task_id TEXT, PRIMARY KEY (source, id));
+CREATE INDEX source_item_due ON source_item (due);
+CREATE TABLE check_state (
+  id TEXT PRIMARY KEY, last_try TEXT, last_success TEXT, problem TEXT NOT NULL DEFAULT '', failures INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE notice (
+  id TEXT PRIMARY KEY, created_at TEXT NOT NULL, source TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '',
+  link TEXT NOT NULL DEFAULT '', shown_at TEXT);
+CREATE TABLE approval (
+  id TEXT PRIMARY KEY, tool TEXT NOT NULL, arguments TEXT NOT NULL, summary TEXT NOT NULL, created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL, decided_at TEXT, result TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','declined','expired','running','done','failed')));
+"""
+
 # Entry n takes a database from version n to n+1. Only ever add to the end: people have databases at every version.
-MIGRATIONS = [DDL, DDL_2, DDL_3]
+MIGRATIONS = [DDL, DDL_2, DDL_3, DDL_CHECKS]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

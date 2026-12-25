@@ -7,8 +7,10 @@ activity log. Integrations add their own Tool objects to the same registry.
 from __future__ import annotations
 
 import difflib
+import json
 import logging
 import re
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 from typing import Any, Callable
@@ -18,6 +20,7 @@ from .store import Store, iso, now_iso, parse_iso
 from .when import When, due_day, friendly, is_overdue, next_occurrence, parse_repeat, parse_when
 
 log = logging.getLogger(__name__)
+APPROVAL_LASTS = timedelta(hours=24)  # after that the figures behind a request may be out of date
 
 
 class ToolError(Exception):
@@ -48,6 +51,7 @@ class Tool:
     required: tuple[str, ...] = ()
     read_only: bool = False  # read-only tools are not written to the activity log
     needs_approval: bool = False  # for example, anything that changes ad spending
+    preview: Callable[..., str] | None = None  # says exactly what approving would do, called with the same arguments
     offered: bool = True  # False for steps only the app itself takes, which the model never sees
     direct: bool = False  # its message is the answer, shown exactly as it is
     topic: str = ""  # the service it belongs to; the model only sees it when that is being discussed
@@ -90,9 +94,18 @@ class Actions:
         if missing:
             return False, f"Missing: {', '.join(missing)}."
         if tool.needs_approval:
-            message = f"{tool.name} needs your approval, so I have not done it."
+            try:
+                summary = tool.preview(**args) if tool.preview else f"{tool.name} {args}"
+            except ToolError as exc:
+                return False, str(exc)
+            self.ask_approval(name, args, summary)
+            message = f"This needs your approval, so nothing has changed yet: {summary}"
             self.store.log("action", message, args, "blocked")
             return False, message
+        return self._run(tool, args, source)
+
+    def _run(self, tool: Tool, args: dict[str, str], source: str) -> tuple[bool, str]:
+        name = tool.name
         try:
             message = tool.run(source=source, **args)
         except Stopped:
@@ -106,6 +119,39 @@ class Actions:
         if not tool.read_only:
             self.store.log("action", message, {"tool": name, "source": source, **args})
         return True, message
+
+
+    # Approval. An approved action runs once, with exactly the arguments the user saw.
+    def ask_approval(self, tool: str, args: dict[str, str], summary: str) -> dict[str, Any]:
+        with self.store.transaction():
+            same = [a for a in self.pending() if a["tool"] == tool and json.loads(a["arguments"]) == args]
+            if same:
+                return same[0]
+            row = {"id": str(uuid.uuid4()), "tool": tool, "arguments": json.dumps(args), "summary": summary, "created_at": now_iso(),
+                   "expires_at": iso(datetime.now().astimezone() + APPROVAL_LASTS)}
+            self.store.db.execute(f"INSERT INTO approval ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
+            return row
+
+    def pending(self) -> list[dict[str, Any]]:
+        with self.store.transaction():
+            self.store.db.execute("UPDATE approval SET status='expired' WHERE status='pending' AND expires_at<=?", (now_iso(),))
+            return self.store.query("SELECT * FROM approval WHERE status='pending' ORDER BY created_at")
+
+    def decide(self, id: str, approve: bool) -> tuple[bool, str]:
+        """The user's own click. The model has no way to reach this."""
+        with self.store.transaction():
+            row = next((a for a in self.pending() if a["id"] == id), None)
+            if row is None:
+                return False, "That request has expired or was already decided. Nothing was done."
+            self.store.db.execute("UPDATE approval SET status=?, decided_at=? WHERE id=?", ("running" if approve else "declined", now_iso(), id))
+        if not approve:
+            self.store.log("control", f"You declined: {row['summary']}")
+            return True, "Declined. Nothing was changed."
+        tool = self.tools.get(row["tool"])
+        ok, message = self._run(tool, json.loads(row["arguments"]), "approved") if tool and tool.ready() else (False, "That service isn't connected any more.")
+        with self.store.lock:
+            self.store.db.execute("UPDATE approval SET status=?, result=? WHERE id=?", ("done" if ok else "failed", str(message), id))
+        return ok, message
 
 
 def today_view(store: Store) -> dict[str, list[dict[str, Any]]]:

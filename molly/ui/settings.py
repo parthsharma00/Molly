@@ -253,7 +253,7 @@ class SettingsDialog(QDialog):
         self.find_button = button("Find my key", self._find_key)
         self.ptt_button = button("Test the talk key", self._test_key)
         self.mic_status = label("The microphone is off. It is only used for these tests and while you hold the "
-                                "talk key.", "dim", wrap=True)
+                                "talk key. When you speak, the level should reach the green part of the bar.", "dim", wrap=True)
         self.mic_status.setMinimumHeight(96)  # room for the longest explanation
         self.mic_status.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.whisper = _combo([("Fastest (base.en)", "base.en"), ("Balanced (small.en)", "small.en"),

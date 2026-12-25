@@ -20,6 +20,7 @@ from ..voice.audio import LOUD_DB, decibels, meter
 from ..voice.hotkey import talk_key
 from ..when import due_day, friendly, is_overdue, parse_when
 from . import theme
+from .approvals import Approvals
 
 
 def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
@@ -481,12 +482,15 @@ class TodayPage(TaskListPage):
         self.date = label("", "dim")
         self.box.addWidget(self.title)
         self.box.addWidget(self.date)
+        self.approvals = Approvals(assistant, lambda: assistant.emit("changed", {}))
+        self.box.addWidget(self.approvals)
         self.box.addWidget(self.list, 1)
         self.box.addWidget(self.undo_bar)
 
     def refresh(self) -> None:
         now = datetime.now()
         self.date.setText(f"{now:%A}, {now.day} {now:%B %Y}")
+        self.approvals.refresh()
         view = today_view(self.store)
         self.list.clear()
         events = self.assistant.school.events(now.date(), now.date())

@@ -17,6 +17,7 @@ from PySide6.QtGui import QColor, QCursor, QFont, QFontMetrics, QGuiApplication,
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ..config import Config
+from ..voice.audio import LOUD_DB, decibels, meter
 
 PILL, EDGE = QColor(17, 20, 19, 246), QColor(255, 255, 255, 30)
 TEXT, DIM, ACCENT = QColor("#eef3f0"), QColor("#9fada6"), QColor("#7fd1ae")
@@ -155,6 +156,10 @@ class Overlay(QWidget):
 
     def level(self, value: float) -> None:
         self._loudest = max(self._loudest, min(1.0, math.sqrt(max(value, 0.0)) * 1.9))
+
+    def mic_level(self, rms: float) -> None:
+        """The microphone's level, on the same decibel scale the checks use."""
+        self._loudest = max(self._loudest, meter(float(decibels(rms))))
 
     def dismiss(self) -> None:
         self._leave.stop()
@@ -321,6 +326,10 @@ class Overlay(QWidget):
         for i, level in enumerate(self._shown[-bars:]):
             half = 1 + level * 11
             x = left + (i + 0.5) * step
+            color = QColor(ACCENT)
+            if self.state == "listening" and level < meter(LOUD_DB):
+                color.setAlphaF(0.45)  # moving, but too quiet
+            p.setPen(QPen(color, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
             p.drawLine(QPointF(x, y - half), QPointF(x, y + half))
         p.setPen(TEXT)
 
@@ -468,7 +477,7 @@ class OverlayDirector:
     def on_event(self, name: str, data: dict) -> None:
         o = self.overlay
         if name == "level" and o.state == "listening":
-            o.level(data["level"])
+            o.mic_level(data["level"])
         elif name == "speech_level" and o.state == "speaking":
             QTimer.singleShot(int(data["delay"] * 1000), lambda: o.level(data["level"] * 1.3))  # when it is heard
         elif name == "voice_state":

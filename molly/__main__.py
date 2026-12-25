@@ -1,4 +1,7 @@
-"""Start Molly: `python -m molly`, or `python -m molly --check` to test the setup."""
+"""Start Molly: `python -m molly`, or `python -m molly --check` to test the setup.
+
+`python -m molly --check-mic` measures the microphone and prints numbers and device names only.
+"""
 from __future__ import annotations
 
 import ctypes
@@ -50,6 +53,13 @@ def check() -> int:
 
 
 def main() -> int:
+    if "--check-mic" in sys.argv:
+        try:
+            from .voice.audio import check_microphone
+            return check_microphone(Config.load().microphone)
+        except (ImportError, OSError) as exc:
+            print(f"Microphone support isn't installed: {exc}. Run setup.cmd")
+            return 1
     if "--check" in sys.argv:
         return check()
     logs = data_dir() / "logs"

@@ -8,6 +8,7 @@ push to talk is held.
 from __future__ import annotations
 
 import threading
+import time
 from typing import Callable
 
 import numpy as np
@@ -23,44 +24,58 @@ class SpeechError(Exception):
 
 
 class Recorder:
-    def __init__(self, config: Config, on_level: Callable[[float], None] | None = None):
-        self.config, self.on_level = config, on_level
-        self.device = ""  # what was actually opened; empty means the Windows default
-        self._stream = None
+    def __init__(self, config: Config, on_level: Callable[[float], None] | None = None,
+                 clock: Callable[[], float] = time.monotonic):
+        self.config, self.on_level, self._clock = config, on_level, clock
+        self.device, self.mode, self.note = "", "raw", ""  # about what was actually opened
+        self.lost = False  # the microphone stopped sending during the last recording
+        self._stream, self._started = None, 0.0
         self._chunks: list[np.ndarray] = []
+        self._tail = np.zeros(0, dtype=np.float32)
 
     def start(self) -> None:
         try:
             from . import audio
-            self._chunks, self.device = [], self.config.microphone
+            self._chunks, self._tail, self.lost = [], np.zeros(0, dtype=np.float32), False
             try:
-                self._stream = audio.open_input(self.device, SAMPLE_RATE, self._on_audio)
+                opened = audio.open_input(self.config.microphone, SAMPLE_RATE, self._on_audio)
             except LookupError as exc:
-                raise SpeechError(f"The microphone you chose ({exc}) isn't connected. Connect it, or pick "
-                                  "another in Voice settings.") from exc
+                raise SpeechError("No microphone is connected. Plug one in, or check Windows Settings > System > "
+                                  "Sound > Input.") from exc
         except (ImportError, OSError) as exc:
             raise SpeechError("Microphone support isn't installed. Run setup.cmd again.") from exc
         except SpeechError:
             raise
         except Exception as exc:
             if audio.privacy_blocked():
-                raise SpeechError("Windows is blocking microphone access. Turn it on in Settings > Privacy & "
-                                  "security > Microphone, including desktop apps.") from exc
-            raise SpeechError("I can't open the microphone. Check that it is connected and that no other app "
-                              "has exclusive use of it.") from exc
+                raise SpeechError(audio.BLOCKED) from exc
+            raise SpeechError("I can't open the microphone. Another app may have exclusive use of it. Close that "
+                              "app, or choose another microphone in Voice settings.") from exc
+        self._stream, self.device, self.mode, self.note = opened.stream, opened.device, opened.mode, opened.note
+        self._started = self._clock()
 
     def _on_audio(self, data, frames, time_info, status) -> None:
-        self._chunks.append(data[:, 0].copy())
-        if self.on_level:
-            self.on_level(float(np.sqrt(np.mean(data ** 2))))
+        block = data[:, 0].copy()
+        self._chunks.append(block)
+        if self.on_level:  # the same 30 ms window the checks use
+            from .audio import WINDOW
+            self._tail = np.concatenate([self._tail, block])[-WINDOW:]
+            self.on_level(float(np.sqrt(np.mean(self._tail ** 2))))
 
     def stop(self) -> np.ndarray:
         stream, self._stream = self._stream, None
         if stream:
             from . import audio
-            audio.close_input(stream)
+            held = self._clock() - self._started
+            try:
+                audio.close_input(stream)
+            except Exception:  # it was unplugged
+                self.lost = True
         chunks, self._chunks = self._chunks, []
-        return np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
+        sound = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
+        if stream and held > 1 and len(sound) < 0.5 * held * SAMPLE_RATE:
+            self.lost = True
+        return sound
 
 
 class Transcriber:
@@ -112,10 +127,14 @@ class Transcriber:
             length += s.end - s.start
         return " ".join(words).strip(), bool(length) and score / length < UNSURE
 
-    def transcribe(self, audio: np.ndarray) -> str:
+    def listen(self, audio: np.ndarray) -> tuple[str, bool]:
+        """Words spoken at push to talk, and whether Whisper was unsure of them."""
         self.load()
         segments, _ = self._model.transcribe(
             audio, language="en", beam_size=5, vad_filter=True,
             vad_parameters={"min_silence_duration_ms": 500}, condition_on_previous_text=False,
             initial_prompt="Add task finish the report by Friday. Remind me tomorrow. List my tasks. Molly, SUTD, eDimension, MyPortal.")
-        return " ".join(s.text.strip() for s in segments).strip()
+        segments = list(segments)
+        length = sum(s.end - s.start for s in segments)
+        score = sum(s.avg_logprob * (s.end - s.start) for s in segments)
+        return " ".join(s.text.strip() for s in segments).strip(), bool(length) and score / length < UNSURE

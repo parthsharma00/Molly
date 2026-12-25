@@ -9,7 +9,7 @@ import numpy as np
 
 from ..assistant import Assistant
 from ..config import Config
-from .audio import diagnose
+from .audio import MicReport, boost, diagnose, measure, worth_recognising
 from .hotkey import PushToTalk, talk_key
 from .stt import SAMPLE_RATE, Recorder, SpeechError, Transcriber
 from .tts import Speaker
@@ -18,11 +18,23 @@ log = logging.getLogger(__name__)
 MIN_SECONDS = 0.4
 
 
+def hear(transcriber: Transcriber, recorder: Recorder, audio: np.ndarray) -> tuple[str, MicReport]:
+    """(words, verdict) for a recording. Only an "ok" verdict may be acted on."""
+    if recorder.lost:
+        return "", MicReport("unavailable", f"{recorder.device or 'The microphone'} stopped sending while you were "
+                                            "speaking. Check that it is still connected, then try again.")
+    sound = measure(audio)
+    log.info("Microphone %s (%s): speech %.0f dB, background %.0f dB, peak %.0f dB",
+             recorder.device, recorder.mode, sound.speech, sound.floor, sound.peak)
+    text, unsure = transcriber.listen(boost(audio)) if worth_recognising(sound) else ("", False)
+    return text, diagnose(audio, recorder.device, text, unsure, recorder.mode)
+
+
 class VoiceController:
     """Emits: voice_state (idle | listening | transcribing), level, notice.
 
     While `on_test` is set (the microphone test in Voice settings), recordings go there
-    as (audio, text) and are never treated as commands.
+    as (audio, text, verdict) and are never treated as commands.
     """
 
     def __init__(self, assistant: Assistant, config: Config, speaker: Speaker,
@@ -34,7 +46,8 @@ class VoiceController:
         self._lock = threading.RLock()
         self._recording = False
         self._token = None
-        self.on_test: Callable[[np.ndarray, str], None] | None = None
+        self.on_test: Callable[[np.ndarray, str, MicReport], None] | None = None
+        self._noted = ""
 
     def start(self) -> None:
         self.assistant.control.subscribe(lambda stopped: self.release(True) if stopped else None)
@@ -72,6 +85,10 @@ class VoiceController:
                 return
             self._recording = True
         log.info("Listening")
+        if self.recorder.note != self._noted:  # say once that another microphone is in use
+            self._noted = self.recorder.note
+            if self._noted:
+                self.emit("notice", {"text": self._noted})
         self.speaker.warm_up()
         self.emit("voice_state", {"state": "listening"})
 
@@ -94,17 +111,16 @@ class VoiceController:
     def _transcribe(self, audio: np.ndarray, token) -> None:
         notice = None
         try:
-            text = self.transcriber.transcribe(audio)
+            text, report = hear(self.transcriber, self.recorder, audio)
             if self.on_test:
-                self.on_test(audio, text)
+                self.on_test(audio, text, report)
                 return
             if token.cancelled:
                 return
-            if text:
+            if report.kind == "ok":
                 self.assistant.submit(text, "voice")
             else:
-                report = diagnose(audio, self.recorder.device)
-                notice = report.text if report.kind != "ok" else "I didn't catch any words. Try again."
+                notice = report.text
         except SpeechError as exc:
             notice = str(exc)
         except Exception as exc:

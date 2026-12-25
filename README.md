@@ -58,7 +58,9 @@ Stop cuts off speech, recording and the current reply, drops waiting requests, a
 
 ### How Alt behaves
 
-If Alt clashes with another app, pick a different key in **Settings > Microphone**. Talking starts after a 0.3 second hold. A quick press, or Alt with another key such as Alt+Tab, works as usual. Pressing any key while talking cancels the recording. The microphone is off at all other times, except while you run a test in Settings.
+Hold to talk: the microphone opens after a 0.3 second hold and closes when you let go. A quick press, or Alt with another key such as Alt+Tab, works as usual. Pressing any key while talking cancels the recording. The microphone is off at all other times, except while you run a test in Settings.
+
+If Alt clashes with another app, pick a different key in **Settings > Microphone**. F8 is recommended. F6 to F12, Right Ctrl, Caps Lock, Pause and Scroll Lock are also offered, with a note where a key has another use. A tap on Caps Lock or Scroll Lock still switches it; after talking, Molly switches it back. **Find my key** tries any key: press and hold it, and Molly shows what Windows received and whether holding and letting go can both be seen. Use it to find out whether Fn works on your laptop; many keyboards handle Fn themselves, and then Windows receives nothing.
 
 ### The floating pill
 
@@ -66,7 +68,24 @@ It appears while Molly listens, thinks and speaks, then hides. Click it to read 
 
 ### If Molly can't hear you
 
-Open **Settings > Microphone**. Choose a microphone, press **Show level** and speak, then try **Record 4 seconds and play back**. If the recording is silent, Molly says why. **Test the talk key** checks the key, microphone and speech recognition together without sending anything.
+Open **Settings > Microphone**. Choose a microphone, press **Show level** and speak. The bar is in decibels, and speech should reach the marked part (-45 dB or louder). A moving bar can still be too quiet. **Record 4 seconds and play back** shows the level and a verdict, plays the recording and shows what was recognised. **Test the talk key** checks the key, microphone and recognition together without sending anything.
+
+Molly says which of these happened:
+
+| Message | Meaning |
+|---|---|
+| Can't open, blocked, or stopped sending | No microphone, unplugged, blocked by Windows privacy settings, or held by another app |
+| Sent only silence | Nothing above -80 dB arrived |
+| Too quiet | There was sound, below -45 dB. Molly raises quiet speech before recognising it when it stands above the background |
+| Didn't catch any words, or not sure | The sound was clear. Molly does not act on a doubtful result |
+
+Molly records the signal before Windows' noise suppression where the microphone allows it, because that suppression can cut quiet or distant speech to silence. With no microphone chosen she follows the Windows default. If a chosen one is unplugged, she uses the default, says so, and goes back when it returns.
+
+To report a problem, run this in the Molly folder, speak when asked, and paste the output. It prints levels and device names only, and saves no audio.
+
+```
+.venv\Scripts\python -m molly --check-mic
+```
 
 ## Phone
 
@@ -188,7 +207,7 @@ Left out: the wake word, Gemini, Google speech recognition (it sends audio onlin
 - **You may be reminded twice** if the phone and laptop can't reach each other when a reminder is due.
 - **A task's due time doesn't notify you.** Set a reminder as well.
 - **English only**, including WhatsApp voice notes, and dates are read day first (3/1 is 3 January).
-- **A real person's voice has not been tested.** The built-in microphone was silent through most of testing, then started working. Commands played through the laptop's own speakers were picked up too faintly to recognise. Use the tests in **Settings > Microphone** first.
+- **The microphone fix has not been tried with a real person's voice.** It was checked on room noise and synthetic speech. In heavy background noise, recognition can be confidently wrong. Laptop speakers played into the laptop's own microphone were too faint in earlier tries.
 - **The custom voice has not been tried with a real person's recording yet.** It ignores the speech rate setting.
 - **The overlay was only seen on one real screen**, at 125% scaling. A second screen was simulated. Full-screen games may cover it.
 - **The talk key and shortcut can't be detected** while an app running as administrator is in front.

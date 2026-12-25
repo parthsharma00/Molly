@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from ctypes import wintypes
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -12,15 +13,17 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QKeySequenceEdit,
-    QMessageBox, QPlainTextEdit, QProgressBar, QTabWidget, QVBoxLayout, QWidget)
+    QMessageBox, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import startup
-from ..config import models_dir
+from ..config import Config, models_dir
 from ..llm import ModelUnavailable
 from ..voice import audio, clone
-from ..voice.hotkey import TALK_KEYS, talk_key
+from ..voice.controller import hear
+from ..voice.hotkey import (
+    KEY_NOTES, TALK_KEYS, WM_INPUT, KeyFinder, MakerEvents, describe_raw, read_raw_input, talk_key, watch_raw_input)
 from ..voice.stt import SAMPLE_RATE, Recorder, SpeechError
-from .pages import button, label
+from .pages import LevelMeter, button, label
 
 log = logging.getLogger(__name__)
 SAMPLE = "Hi, it's Molly. You have two things due tomorrow, and I'll remind you about both of them."
@@ -46,6 +49,71 @@ def _row(*widgets: QWidget) -> QHBoxLayout:
     return row
 
 
+class KeyDialog(QDialog):
+    """Press any key to see what Windows receives, and whether it can be held to talk."""
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setWindowTitle("Find my key")
+        self.setMinimumWidth(460)
+        self.value = ""
+        self.text = label("Press the key you want, hold it for a second, then let go.", wrap=True)
+        self.text.setMinimumHeight(90)
+        self.use = button("Use this key", self.accept, "primary")
+        self.use.setEnabled(False)
+        self.again = button("Try again", self.start)
+        close = button("Close", self.reject)
+        for b in (self.use, self.again, close):
+            b.setAutoDefault(False)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # so the key being tried presses nothing
+        box = QVBoxLayout(self)
+        box.addWidget(self.text)
+        box.addLayout(_row(self.use, self.again, close))
+        self._maker = MakerEvents()
+        self._finder: KeyFinder | None = None
+        self._timer = QTimer(self, interval=15)
+        self._timer.timeout.connect(self._tick)
+
+    def start(self) -> None:
+        self.value = ""
+        self.use.setEnabled(False)
+        self.text.setText("Press the key you want, hold it for a second, then let go.")
+        self._finder = KeyFinder()
+        watch_raw_input(int(self.winId()))
+        self._timer.start()
+        self.setFocus()
+
+    def _tick(self) -> None:
+        if event := self._maker.poll():
+            self._finder.other.append(event)
+        if found := self._finder.poll():
+            self._stop()
+            self.value = found.value
+            self.text.setText(found.text)
+            self.use.setEnabled(bool(found.value))
+
+    def _stop(self) -> None:
+        self._timer.stop()
+        watch_raw_input(None)
+
+    def nativeEvent(self, kind, message):
+        if self._finder and self._timer.isActive():
+            msg = wintypes.MSG.from_address(int(message))
+            if msg.message == WM_INPUT:
+                scan, other = describe_raw(read_raw_input(msg.lParam))
+                self._finder.scan = self._finder.scan or scan
+                if other:
+                    self._finder.other.append(other)
+        return False, 0
+
+    def keyPressEvent(self, event) -> None:
+        event.accept()  # Escape and Enter are being tried, not used
+
+    def done(self, result: int) -> None:
+        self._stop()
+        super().done(result)
+
+
 class SettingsDialog(QDialog):
     """Tests and previews apply the choices straight away; Cancel puts the old ones back."""
 
@@ -57,6 +125,7 @@ class SettingsDialog(QDialog):
         self.voice, self.speaker = window.voice, window.speaker
         self.original = asdict(self.config)
         self._meter: Recorder | None = None
+        self._waiting: np.ndarray | None = None
         self.tabs = QTabWidget()
         for name, page in (("General", self._general()), ("Voice", self._voice_tab()),
                            ("Microphone", self._microphone()), ("Overlay and shortcut", self._overlay())):
@@ -169,10 +238,19 @@ class SettingsDialog(QDialog):
         self.mic = _combo(options, current)
         self.mic.currentIndexChanged.connect(lambda _: self._stop_tests())
         self.meter_button = button("Show level", self._toggle_meter)
-        self.level = QProgressBar(textVisible=False, maximum=100)
+        self.level = LevelMeter()
+        self.level_text = label("", "dim")
+        self.level_text.setMinimumWidth(56)
         self.test_button = button(f"Record {TEST_S} seconds and play back", self._start_test)
         self.ptt = QCheckBox("Hold a key to talk", checked=self.config.push_to_talk)
-        self.key = _combo([(name, value) for value, (name, _) in TALK_KEYS.items()], self.config.ptt_key)
+        keys = [(f"{name} (recommended)" if value == "f8" else name, value) for value, (name, _) in TALK_KEYS.items()]
+        if self.config.ptt_key.startswith("vk:"):
+            keys.append((talk_key(self.config)[0], self.config.ptt_key))
+        self.key = _combo(keys, self.config.ptt_key)
+        self.key_note = label("", "dim", wrap=True)
+        self.key.currentIndexChanged.connect(lambda _: self._show_key_note())
+        self._show_key_note()
+        self.find_button = button("Find my key", self._find_key)
         self.ptt_button = button("Test the talk key", self._test_key)
         self.mic_status = label("The microphone is off. It is only used for these tests and while you hold the "
                                 "talk key.", "dim", wrap=True)
@@ -183,11 +261,11 @@ class SettingsDialog(QDialog):
         level_row = QHBoxLayout()
         level_row.addWidget(self.meter_button)
         level_row.addWidget(self.level, 1)
+        level_row.addWidget(self.level_text)
         return self._page(
             self._form(("Microphone", self.mic)), level_row, _row(self.test_button), self.mic_status,
-            label("Push to talk", "section"), self.ptt, _row(self.key, self.ptt_button),
-            label("If Alt clashes with another app, choose a key that app doesn't use. Right Ctrl is a good "
-                  "alternative.", "dim", wrap=True),
+            label("Push to talk", "section"), self.ptt, _row(self.key, self.find_button, self.ptt_button),
+            self.key_note,
             self._form(("Speech recognition", self.whisper)),
             label("A new speech recognition model is downloaded once, the first time it is used.", "dim", wrap=True))
 
@@ -266,6 +344,20 @@ class SettingsDialog(QDialog):
         super().done(result)
 
     # Microphone tests
+    def _show_key_note(self) -> None:
+        self.key_note.setText(KEY_NOTES.get(self.key.currentData(), "Apps in front will still receive it."))
+
+    def _find_key(self) -> None:
+        self._stop_tests()
+        self.voice.hotkey.paused = True  # pressing today's talk key mustn't record
+        dialog = KeyDialog(self)
+        dialog.start()
+        if dialog.exec():
+            if self.key.findData(dialog.value) < 0:
+                self.key.addItem(talk_key(Config(ptt_key=dialog.value))[0], dialog.value)
+            self.key.setCurrentIndex(self.key.findData(dialog.value))
+        self.voice.hotkey.paused = False
+
     def _open(self) -> bool:
         self._apply()
         emit = self.window_.bridge.emit_event
@@ -274,16 +366,22 @@ class SettingsDialog(QDialog):
             self._meter.start()
         except SpeechError as exc:
             self._meter = None
-            self.mic_status.setText(str(exc))
+            self._say(str(exc), bad=True)
             return False
         return True
+
+    def _say(self, text: str, bad: bool = False) -> None:
+        self.mic_status.setText(text)
+        self.mic_status.setObjectName("overdue" if bad else "dim")
+        self.mic_status.style().polish(self.mic_status)
 
     def _toggle_meter(self) -> None:
         was_on = self.meter_button.text() == "Hide level"
         self._stop_tests()
         if not was_on and self._open():
             self.meter_button.setText("Hide level")
-            self.mic_status.setText("The microphone is on. Say something and watch the bar.")
+            self._say(f"{self._meter.note} The microphone is on. Say something: speech should reach the marked "
+                      f"part, {audio.LOUD_DB:.0f} dB or louder.".strip())
             self._meter_limit.start()
 
     def _start_test(self) -> None:
@@ -291,43 +389,57 @@ class SettingsDialog(QDialog):
         self.speaker.cancel()
         if self._open():
             self.test_button.setEnabled(False)
-            self.mic_status.setText("Recording. Say a sentence…")
+            self._say(f"{self._meter.note} Recording. Say a sentence…".strip())
             self._test_timer.start()
 
     def _finish_test(self) -> None:
-        sound, device = self._meter.stop(), self._meter.device
-        self._meter = None
+        recorder, self._meter = self._meter, None
+        sound = recorder.stop()
         self._stop_tests()
-        self._report(sound, device)
-        self.speaker.play((sound * 32767).astype(np.int16), SAMPLE_RATE)
+        self.speaker.play((audio.boost(sound) * 32767).astype(np.int16), SAMPLE_RATE)
+        self._say("Playing it back and working out what you said…")
+        self._waiting = sound  # a newer test makes this result stale
+        emit, transcriber = self.window_.bridge.emit_event, self.voice.transcriber
 
-    def _report(self, sound: np.ndarray, device: str, heard: str = "") -> None:
-        report = audio.diagnose(sound, device)
-        text = report.text if not heard or report.kind != "ok" else f"{report.text} Heard: “{heard}”"
-        self.mic_status.setText(text)
-        self.mic_status.setObjectName("" if report.kind == "ok" else "overdue")
-        self.mic_status.style().polish(self.mic_status)
+        def work() -> None:
+            try:
+                text, report = hear(transcriber, recorder, sound)
+            except Exception as exc:  # recognition is missing or failed; the level can still be judged
+                log.warning("Test recognition failed: %s", exc)
+                text, report = "", audio.diagnose(sound, recorder.device, mode=recorder.mode)
+                report.text += f" Speech recognition failed: {exc}"
+            emit("mic_heard", {"sound": sound, "text": text, "report": report})
+        threading.Thread(target=work, daemon=True).start()
+
+    def _report(self, sound: np.ndarray, heard: str, report: audio.MicReport) -> None:
+        text = report.text
+        if report.kind == "ok":
+            text += f" Heard: “{heard}”"
+        level = audio.measure(sound)
+        self._say(f"{text}\nSpeech {level.speech:.0f} dB, background {level.floor:.0f} dB.", report.kind != "ok")
 
     def _test_key(self) -> None:
         self._stop_tests()
         self._apply()
         self.config.push_to_talk = True
         emit = self.window_.bridge.emit_event
-        self.voice.on_test = lambda sound, text: emit("key_test", {"sound": sound, "text": text})
-        self.mic_status.setText(f"Hold {talk_key(self.config)[0]}, say a sentence, then let go. "
-                                "It won't be sent to Molly.")
+        self.voice.on_test = lambda sound, text, report: emit(
+            "key_test", {"sound": sound, "text": text, "report": report})
+        self._say(f"Hold {talk_key(self.config)[0]}, say a sentence, then let go. It won't be sent to Molly.")
 
     def _stop_tests(self) -> None:
         if not hasattr(self, "_test_timer"):  # still being built
             return
         self._test_timer.stop()
         self._meter_limit.stop()
+        self._waiting = None
         if self._meter:
             self._meter.stop()
             self._meter = None
             self.mic_status.setText("The microphone is off.")
         self.voice.on_test = None
-        self.level.setValue(0)
+        self.level.clear()
+        self.level_text.setText("")
         self.meter_button.setText("Show level")
         self.test_button.setEnabled(True)
         self.mic_status.setObjectName("dim")
@@ -335,15 +447,13 @@ class SettingsDialog(QDialog):
 
     def _on_event(self, name: str, data: dict[str, Any]) -> None:
         if name == "test_level" or (name == "level" and self.voice.on_test):
-            self.level.setValue(min(100, int((data["level"] ** 0.5) * 220)))
+            self.level.show_level(data["level"])
+            self.level_text.setText(f"{max(self.level.db, -99):.0f} dB")
         elif name == "key_test":
             self._stop_tests()
-            if data["text"]:
-                self._report(data["sound"], self.config.microphone, data["text"])
-            else:
-                self._report(data["sound"], self.config.microphone)
-                if self.mic_status.objectName() != "overdue":
-                    self.mic_status.setText("The key and microphone work, but no words were recognised. Try again.")
+            self._report(data["sound"], data["text"], data["report"])
+        elif name == "mic_heard" and data["sound"] is self._waiting:
+            self._report(data["sound"], data["text"], data["report"])
         elif name == "notice":
             if self.voice.on_test:
                 self.mic_status.setText(data["text"])

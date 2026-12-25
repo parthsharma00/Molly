@@ -5,16 +5,17 @@ from datetime import datetime
 from typing import Any, Callable
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QInputDialog,
-    QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QScrollArea,
     QStackedWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ..assistant import Assistant
 from ..router import _reminder, _task
 from ..store import parse_iso
 from ..tools import today_view
+from ..voice.audio import LOUD_DB, decibels, meter
 from ..voice.hotkey import talk_key
 from ..when import due_day, friendly, is_overdue, parse_when
 from . import theme
@@ -33,6 +34,40 @@ def button(text: str, action: Callable[[], Any], name: str = "") -> QPushButton:
     widget.setObjectName(name)
     widget.clicked.connect(lambda: action())
     return widget
+
+
+class LevelMeter(QWidget):
+    """Microphone level on a decibel scale, with the loud enough part marked."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.db: float | None = None
+        self.setMinimumSize(120, 14)
+        self.setAccessibleName("Microphone level")
+        self.setToolTip(f"Speech should reach the marked part: {LOUD_DB:.0f} dB or louder.")
+
+    def show_level(self, rms: float) -> None:
+        self.db = float(decibels(rms))
+        self.update()
+
+    def clear(self) -> None:
+        self.db = None
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        p = QPainter(self)
+        width, height = self.width(), self.height()
+        accent = QColor(self.palette().highlight().color())
+        mark = int(width * meter(LOUD_DB))
+        p.fillRect(0, 0, width, height, QColor(128, 128, 128, 50))
+        zone = QColor(accent)
+        zone.setAlpha(55)
+        p.fillRect(mark, 0, width - mark, height, zone)
+        if self.db is not None:
+            if self.db < LOUD_DB:
+                accent.setAlpha(130)
+            p.fillRect(0, 3, int(width * meter(self.db)), height - 6, accent)
+        p.fillRect(mark, 0, 2, height, self.palette().text().color())
 
 
 class ScrollList(QScrollArea):
@@ -162,7 +197,7 @@ class ChatPage(Page):
         row = QHBoxLayout(self.voicebar)
         row.setContentsMargins(12, 8, 12, 8)
         self.voice_text = label("")
-        self.meter = QProgressBar(textVisible=False, maximum=100)
+        self.meter = LevelMeter()
         self.meter.setFixedWidth(160)
         row.addWidget(self.voice_text)
         row.addStretch()
@@ -282,13 +317,13 @@ class ChatPage(Page):
     def set_voice_state(self, state: str) -> None:
         self.voicebar.setVisible(state != "idle")
         self.meter.setVisible(state == "listening")
-        self.meter.setValue(0)
+        self.meter.clear()
         key = talk_key(self.assistant.config)[0]
         self.voice_text.setText({"listening": f"Listening. Release {key} when you're done.",
                                  "transcribing": "Working out what you said…"}.get(state, ""))
 
     def set_level(self, level: float) -> None:
-        self.meter.setValue(min(100, int((level ** 0.5) * 220)))
+        self.meter.show_level(level)
 
 
 # Tasks

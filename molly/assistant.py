@@ -67,6 +67,7 @@ CORRECTION = ("You just told the user something was saved, changed or will be re
 
 # Claims only particular tools can make true.
 _OUTSIDE = re.compile(r"\bI(?:'ve| have)? (?:now |also |just )?(?:sent|emailed|messaged|posted|submitted|booked|paid|called|uploaded)\b"
+                      r"|\bI(?:'ll| will) (?:now |just )?(?:send|email|message|post|submit|upload) (?:it|that|this|them|(?:the|your|an?) (?:\w+ )?(?:message|e-?mail|note|line|reply|post|file|assignment))\b"
                       r"|\b(?:has|have) been (?:sent|submitted|posted|booked|paid|uploaded)\b", re.I)
 _SESSION = re.compile(r"\bI(?:'ve| have)? (?:now |also |just )?(?:started|launched|opened|kicked off|asked Claude|told Claude)\b"
                       r"|\bsession (?:is|has been|was) (?:now )?(?:started|launched|running)\b", re.I)

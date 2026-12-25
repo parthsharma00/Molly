@@ -236,7 +236,8 @@ def test_an_action_is_not_repeated_to_fix_a_sentence(talk):
 @pytest.mark.parametrize("text, done, claim", [
     ("I've started a Claude session for that.", set(), True), ("I've started a Claude session for that.", {"start_claude_work"}, False),
     ("I've emailed your tutor.", {"add_task"}, True), ("Your essay has been submitted.", set(), True), ("Added task: ink", {"add_task"}, False),
-    ("Paris is the capital.", set(), False),
+    ("Paris is the capital.", set(), False), ("I'll send the message to your professor right away.", set(), True),
+    ("Dear Professor, I'll be ten minutes late today.", set(), False),
 ])
 def test_claims_need_a_matching_result(text, done, claim):
     assert claims_action(text, done) is claim

@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">Molly</string>
-    <color name="brand">#1F6B4F</color>
+    <color name="brand">#0B57D0</color>
     <style name="Molly" parent="android:Theme.Material.Light.NoActionBar" />
     <style name="Molly.Panel" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>

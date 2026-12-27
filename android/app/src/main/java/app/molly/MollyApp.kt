@@ -18,6 +18,7 @@ class MollyApp : Application() {
     lateinit var actions: Actions private set
     lateinit var reminders: Reminders private set
     lateinit var link: Link private set
+    lateinit var update: AppUpdate private set
     lateinit var llm: Llm private set
     lateinit var voice: Voice private set
     lateinit var assistant: Assistant private set
@@ -30,6 +31,7 @@ class MollyApp : Application() {
         actions = Actions(store)
         reminders = Reminders(this, store, control)
         link = Link(this, store, scope, ::onSynced)
+        update = AppUpdate(this, link, scope)
         llm = Llm(this, store, scope)
         voice = Voice(this, store) { heard ->
             if (!assistant.submit(heard, "voice")) voice.state.value = Voice.State(problem = "Molly is paused. Press Resume first.", heard = heard)

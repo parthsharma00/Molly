@@ -179,7 +179,7 @@ class SchoolPage(Page):
         self.note = label("", "dim", wrap=True)
         self.note.hide()
         self.box.addWidget(self.note)
-        self.list = ScrollList()
+        self.list = ScrollList(6)
         self.box.addWidget(self.list, 1)
         self.signed_in.connect(self._signed_in)
 

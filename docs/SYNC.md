@@ -93,6 +93,7 @@ HTTPS on port 47821, off until you turn it on. Every request is a POST with JSON
 | `/pair` | Swap the one-time code for a token. Five wrong tries cancel the code |
 | `/status` | Is Windows there, is it paused, which model is ready |
 | `/sync` | Send changes and receive changes |
+| `/app` | One piece of a newer phone app, checked against the SHA-256 that `/status` gave |
 | `/wait` | Answers when Windows has something new, or after 25 seconds |
 
 - **Encryption.** Windows makes its own certificate. The pairing code carries its fingerprint, and the phone accepts that certificate and no other.

@@ -15,6 +15,8 @@ It has no accounts and uses no paid services. It cannot read email, your calenda
 
 ## Install it
 
+You only do this once. After that, [updates arrive from your laptop](UPDATES.md).
+
 The file you need is `app-arm64-v8a-release.apk`. On the computer that builds Molly it is in `android\app\build\outputs\apk\release`. The `x86_64` file is for emulators only.
 
 ### Way 1: copy the file to the phone

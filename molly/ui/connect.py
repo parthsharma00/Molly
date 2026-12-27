@@ -45,7 +45,7 @@ class Row(QFrame):
     def __init__(self, title: str, lines: list[tuple[str, str]], actions: list[QWidget] = ()):
         super().__init__(objectName="row")
         row = QHBoxLayout(self)
-        row.setContentsMargins(4, 9, 0, 9)
+        row.setContentsMargins(14, 11, 8, 11)
         text = QVBoxLayout()
         text.setSpacing(2)
         text.addWidget(label(title, wrap=True))
@@ -143,7 +143,7 @@ class ChatsPage(WorkPage):
         self._typing.timeout.connect(self.refresh)
         self.search.textChanged.connect(lambda _: self._typing.start())
         top = QHBoxLayout()
-        top.addWidget(label("Chats", "title"))
+        top.addWidget(label("Imported chats", "title"))
         top.addStretch()
         top.addWidget(self.search)
         self.box.addLayout(top)
@@ -174,7 +174,7 @@ class ChatsPage(WorkPage):
             tabs.addWidget(b)
         tabs.addStretch()
         self.box.addLayout(tabs)
-        self.list = ScrollList()
+        self.list = ScrollList(6)
         self.box.addWidget(self.list, 1)
         self._show_busy(False)
 
@@ -438,7 +438,7 @@ class PhonePage(Page):
                              f"{PAIRING_S // 60} minutes. Anyone who scans it can read your Molly data, so don't share it.",
                              "dim", wrap=True)
         self.box.addWidget(self.qr_text)
-        self.list = ScrollList()
+        self.list = ScrollList(6)
         self.box.addWidget(self.list, 1)
         self._code = ""
         self._timer = QTimer(self, interval=1000)

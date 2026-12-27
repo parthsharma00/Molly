@@ -1,11 +1,11 @@
-"""The four pages: Chat, Today, Tasks and Activity."""
+"""Chat, Today, Tasks, Memory and Activity, and the pieces every page uses."""
 from __future__ import annotations
 
 from datetime import datetime
 from typing import Any, Callable
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor, QPainter, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QFrame, QHBoxLayout, QInputDialog,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QPushButton, QScrollArea,
@@ -21,6 +21,7 @@ from ..voice.hotkey import talk_key
 from ..when import due_day, friendly, is_overdue, parse_when
 from . import theme
 from .approvals import Approvals
+from .presence import appear, fold
 
 
 def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
@@ -101,7 +102,7 @@ class Page(QWidget):
         super().__init__(objectName="page")
         self.assistant, self.store = assistant, assistant.store
         self.box = QVBoxLayout(self)
-        self.box.setContentsMargins(30, 24, 20, 20)
+        self.box.setContentsMargins(36, 28, 26, 22)
         self.box.setSpacing(12)
 
     def refresh(self) -> None: ...
@@ -135,7 +136,7 @@ class Bubble(QWidget):
         self.label.setText(text or "Thinking…")
         if self.role == "user":  # as wide as the text needs, up to a readable limit
             widest = max((self.label.fontMetrics().horizontalAdvance(line) for line in text.split("\n")), default=0)
-            self.label.setFixedWidth(min(widest + 36, 460))
+            self.label.setFixedWidth(min(widest + 44, 460))
 
 
 class Composer(QPlainTextEdit):
@@ -164,6 +165,7 @@ class Composer(QPlainTextEdit):
 
 class ChatPage(Page):
     refused = Signal()
+    guide = Signal()
 
     def __init__(self, assistant: Assistant):
         super().__init__(assistant)
@@ -179,7 +181,14 @@ class ChatPage(Page):
         top.addWidget(button("New chat", self.new_chat))
         self.box.addLayout(top)
 
-        self.log = ScrollList(12)
+        from .guide import Start  # it builds on this file
+        self.start = Start(assistant)
+        self.start.chosen.connect(self.suggest)
+        self.start.guide.connect(self.guide)
+        start = QScrollArea(widgetResizable=True, objectName="start")
+        start.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        start.setWidget(self.start)
+        self.log = ScrollList(14)
         self.results = QListWidget()
         self.results.setWordWrap(True)
         self.results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -189,6 +198,7 @@ class ChatPage(Page):
         self.stack = QStackedWidget()
         self.stack.addWidget(self.log)
         self.stack.addWidget(self.results)
+        self.stack.addWidget(start)
         self.box.addWidget(self.stack, 1)
         self._follow = True
         bar = self.log.verticalScrollBar()
@@ -224,6 +234,19 @@ class ChatPage(Page):
         config = self.assistant.config
         self.input.setPlaceholderText(
             f"Message Molly. Hold {talk_key(config)[0]} to talk." if config.push_to_talk else "Message Molly")
+        self.start.refresh()
+
+    def refresh(self) -> None:
+        self.start.refresh()
+
+    def suggest(self, text: str) -> None:
+        """Put an example in the box, ready to change or send."""
+        self.input.setPlainText(text)
+        self.input.setFocus()
+        self.input.moveCursor(QTextCursor.MoveOperation.End)
+
+    def _show(self) -> None:
+        self.stack.setCurrentIndex(1 if self.search.text().strip() else 0 if self.bubbles or self.live else 2)
 
     def load(self, focus: str | None = None) -> None:
         self.log.clear()
@@ -231,10 +254,7 @@ class ChatPage(Page):
         messages = self.store.messages(self.assistant.conversation_id)
         for message in messages:
             self._add(message)
-        if not messages:
-            self.log.add(label("Ask a question, or try “add task finish lab report by Friday 5pm” or "
-                               "“remind me to call mum tomorrow at 7pm”. Type “help” for every command.",
-                               "dim", wrap=True))
+        self._show()
         if focus in self.bubbles:
             QTimer.singleShot(50, lambda: focus in self.bubbles
                               and self.log.ensureWidgetVisible(self.bubbles[focus], 0, 120))
@@ -245,11 +265,12 @@ class ChatPage(Page):
                                  for m in self.store.messages(self.assistant.conversation_id)):
             self.load()
 
-    def _add(self, message: dict[str, Any]) -> None:
-        if not self.bubbles:
+    def _add(self, message: dict[str, Any]) -> Bubble:
+        if not self.bubbles and not self.live:
             self.log.clear()
         self.bubbles[message["id"]] = bubble = Bubble(message["role"], message["text"], message["source"])
         self.log.add(bubble)
+        return bubble
 
     def submit(self) -> None:
         text = self.input.toPlainText()
@@ -268,7 +289,7 @@ class ChatPage(Page):
         self.input.setFocus()
 
     def _search(self, text: str) -> None:
-        self.stack.setCurrentIndex(1 if text.strip() else 0)
+        self._show()
         self.results.clear()
         if not text.strip():
             return
@@ -293,12 +314,18 @@ class ChatPage(Page):
     # Events from the assistant
     def on_message(self, message: dict[str, Any]) -> None:
         if message["conversation_id"] == self.assistant.conversation_id:
-            self._add(message)
+            replaces = self.live is not None and message["role"] != "user"
+            bubble = self._add(message)
+            self._show()
+            if not replaces:  # a reply was already on screen while it was being written
+                appear(bubble, self.assistant.config)
 
     def on_reply_start(self, conversation_id: str) -> None:
         if conversation_id == self.assistant.conversation_id:
             self.live = live = Bubble("assistant", "")
             self.log.add(live)
+            self._show()
+            appear(live, self.assistant.config)
             QTimer.singleShot(5000, lambda: self.live is live and not live.text and live.label.setText(
                 "Loading the model. The first reply after a break can take a minute or more…"))
 
@@ -315,6 +342,7 @@ class ChatPage(Page):
             self.live.hide()
             self.live.deleteLater()
             self.live = None
+            self._show()
 
     def set_voice_state(self, state: str) -> None:
         self.voicebar.setVisible(state != "idle")
@@ -381,10 +409,10 @@ class TaskRow(QFrame):
     def __init__(self, page: "TaskListPage", task: dict[str, Any]):
         super().__init__(objectName="row")
         row = QHBoxLayout(self)
-        row.setContentsMargins(4, 9, 0, 9)
+        row.setContentsMargins(14, 11, 8, 11)
         check = QCheckBox(checked=task["status"] == "done")
         check.setAccessibleName(f"Done: {task['title']}")
-        check.toggled.connect(lambda on: page.set_done(task, on))
+        check.toggled.connect(lambda on: page.set_done(task, on, self))
         text = QVBoxLayout()
         text.setSpacing(1)
         title = label(task["title"], wrap=True)
@@ -405,7 +433,7 @@ class ReminderRow(QFrame):
     def __init__(self, page: "TaskListPage", reminder: dict[str, Any]):
         super().__init__(objectName="row")
         row = QHBoxLayout(self)
-        row.setContentsMargins(4, 9, 0, 9)
+        row.setContentsMargins(14, 11, 8, 11)
         text = QVBoxLayout()
         text.setSpacing(1)
         text.addWidget(label(reminder["text"], wrap=True))
@@ -422,7 +450,7 @@ class TaskListPage(Page):
 
     def __init__(self, assistant: Assistant):
         super().__init__(assistant)
-        self.list = ScrollList()
+        self.list = ScrollList(6)
         self.undo_bar = QFrame(objectName="notice")
         row = QHBoxLayout(self.undo_bar)
         row.setContentsMargins(8, 2, 2, 2)
@@ -445,10 +473,10 @@ class TaskListPage(Page):
             for row in rows:
                 self.list.add(kind(self, row))
 
-    def set_done(self, task: dict[str, Any], done: bool) -> None:
+    def set_done(self, task: dict[str, Any], done: bool, row: QWidget) -> None:
         self.store.set_task_done(task["id"], done)
         self.store.log("action", f"You marked a task {'done' if done else 'open'}: {task['title']}")
-        QTimer.singleShot(0, lambda: self.assistant.emit("changed", {}))
+        fold(row, self.assistant.config, lambda: self.assistant.emit("changed", {}))
 
     def edit(self, task: dict[str, Any]) -> None:
         dialog = TaskDialog(self, task)
@@ -479,7 +507,7 @@ class TodayPage(TaskListPage):
     def __init__(self, assistant: Assistant):
         super().__init__(assistant)
         self.title = label("Today", "title")
-        self.date = label("", "dim")
+        self.date = label("", "dim", wrap=True)
         self.box.addWidget(self.title)
         self.box.addWidget(self.date)
         self.approvals = Approvals(assistant, lambda: assistant.emit("changed", {}))
@@ -494,6 +522,9 @@ class TodayPage(TaskListPage):
         view = today_view(self.store)
         self.list.clear()
         events = self.assistant.school.events(now.date(), now.date())
+        counts = [(len(view["overdue"]), "overdue"), (len(view["today"]), "due today"), (len(view["upcoming"]), "coming up")]
+        if said := ", ".join(f"{n} {what}" for n, what in counts if n):
+            self.date.setText(f"{self.date.text()}. You have {said}.")
         if events:
             self.list.add(label("In your calendar", "section"))
             for event in events:
@@ -579,7 +610,7 @@ class MemoryRow(QFrame):
     def __init__(self, page: "MemoryPage", memory: dict[str, Any]):
         super().__init__(objectName="row")
         row = QHBoxLayout(self)
-        row.setContentsMargins(4, 9, 0, 9)
+        row.setContentsMargins(14, 11, 8, 11)
         text = QVBoxLayout()
         text.setSpacing(1)
         text.addWidget(label(memory["text"], wrap=True))

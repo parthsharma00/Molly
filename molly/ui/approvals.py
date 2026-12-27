@@ -56,7 +56,7 @@ class Approvals(QWidget):
     def _row(self, a: dict) -> QFrame:
         row = QFrame(objectName="row")
         line, text = QHBoxLayout(row), QVBoxLayout()
-        line.setContentsMargins(4, 9, 0, 9)
+        line.setContentsMargins(14, 11, 8, 11)
         text.addWidget(self._label(a["summary"]))
         text.addWidget(self._label(f"Asked {friendly(a['created_at'])}. Expires {friendly(a['expires_at'])}.", "dim"))
         line.addLayout(text, 1)

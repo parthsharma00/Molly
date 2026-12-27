@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
 import android.os.Build
+import android.util.Base64
 import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -33,6 +34,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.net.URL
 import java.security.MessageDigest
@@ -60,7 +62,7 @@ data class Pairing(val hosts: List<String>, val port: Int, val fingerprint: Stri
 
 data class LinkState(
     val paired: Boolean = false, val online: Boolean = false, val name: String = "Windows", val paused: Boolean = false,
-    val model: String = "", val lastSync: String? = null, val problem: String = "")
+    val model: String = "", val lastSync: String? = null, val problem: String = "", val newApp: NewApp? = null)
 
 /** Windows answered, but refused. */
 class LinkRefused(val code: Int, message: String) : IOException(message)
@@ -71,6 +73,7 @@ class LinkRefused(val code: Int, message: String) : IOException(message)
  */
 class Link(private val context: Context, private val store: Store, private val scope: CoroutineScope, private val onSynced: () -> Unit) {
     val state = MutableStateFlow(LinkState(paired = store.meta("token") != null, name = store.meta("windows_name") ?: "Windows", lastSync = store.meta("last_sync")))
+    private val installed = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
     private val syncing = Mutex()
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var loop: Job? = null
@@ -168,7 +171,7 @@ class Link(private val context: Context, private val store: Store, private val s
         store.setMeta("hosts", (hosts + listOfNotNull(store.meta("paired_host"))).distinct().joinToString(","))
         store.setMeta("windows_name", about.getString("name"))
         state.update { it.copy(paired = true, online = true, name = about.getString("name"), paused = about.optBoolean("paused"),
-            model = about.optString("model"), problem = "") }
+            model = about.optString("model"), problem = "", newApp = NewApp.from(about.optJSONObject("app"), installed)) }
     }
 
     // Pairing
@@ -202,6 +205,21 @@ class Link(private val context: Context, private val store: Store, private val s
         for (key in listOf("token", "fingerprint", "hosts", "host", "paired_host", "port", "windows_id")) store.removeMeta(key)
         WorkManager.getInstance(context).cancelAllWorkByTag(TAG)
         state.value = LinkState()
+    }
+
+    /** Copies a new version of this app from Windows, a piece at a time. */
+    suspend fun fetchApp(app: NewApp, to: File, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+        to.outputStream().use { out ->
+            var done = 0L
+            while (done < app.size) {
+                val answer = call("/app", JSONObject().put("sha256", app.sha256).put("offset", done), readMs = 60_000)
+                val piece = Base64.decode(answer.getString("data"), Base64.DEFAULT)
+                if (piece.isEmpty()) throw IOException("The download ended early")
+                out.write(piece)
+                done += piece.size
+                progress(done.toFloat() / app.size)
+            }
+        }
     }
 
     // Syncing

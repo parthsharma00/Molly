@@ -70,7 +70,7 @@ class Planned(Integration):
 class WhatsAppChats(Integration):
     id = "whatsapp"
     can = "search WhatsApp chats and voice notes you have imported"
-    connect = "Import an exported chat on the Chats page."
+    connect = "Import an exported chat on the Imported chats page."
 
     def __init__(self, store: Store):
         self.store = store

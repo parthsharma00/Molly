@@ -671,8 +671,8 @@ class Runner:
 
     # Running
     def _submit(self, run: dict[str, Any]) -> None:
-        self._queue.put(run["id"])
         with self._lock:
+            self._queue.put(run["id"])
             self._workers = [w for w in self._workers if w.is_alive()]
             if len(self._workers) < max(1, self.config.claude_parallel):
                 worker = threading.Thread(target=self._work, name="claude-run", daemon=True)
@@ -684,7 +684,11 @@ class Runner:
             try:
                 id = self._queue.get(timeout=5)
             except queue.Empty:
-                return
+                with self._lock:  # leave only if nothing arrived meanwhile, or that work would wait for nobody
+                    if self._queue.empty():
+                        self._workers.remove(threading.current_thread())
+                        return
+                continue
             with self.store.transaction():  # only one worker can take it, and only once
                 if self.get(id)["status"] != "queued":
                     continue

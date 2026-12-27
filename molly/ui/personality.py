@@ -175,7 +175,7 @@ class PersonalityPage(WorkPage):
             pick.activated.connect(lambda _, id=chat["id"], pick=pick: (self.persona.choose(id, pick.currentData()), self._later()))
             total = sum(p["messages"] for p in chat["people"])
             self.list.add(Row(chat["name"], [(f"{SOURCES[chat['source']]}, {total:,} messages", "dim")], [pick]))
-        self._text("Only messages and voice notes from the person you pick are used." if chats else "Import a chat on the Chats page first.")
+        self._text("Only messages and voice notes from the person you pick are used." if chats else "Import a chat on the Imported chats page first.")
 
     def _permit(self, on: bool) -> None:
         self.persona.permit(on)

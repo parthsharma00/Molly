@@ -25,6 +25,7 @@ from urllib.parse import urlencode
 
 from .store import Store, now_iso
 from .sync import apply_changes, export_changes
+from .update import PhoneUpdate
 
 log = logging.getLogger(__name__)
 PAIRING_S, MAX_BODY, MAX_WAIT_S = 300, 20_000_000, 25
@@ -89,8 +90,9 @@ class Link:
     """Emits: link (state changed), synced (a phone delivered changes)."""
 
     def __init__(self, store: Store, folder: Path, emit: Callable[[str, dict[str, Any]], None],
-                 status: Callable[[], dict[str, Any]] = dict):
+                 status: Callable[[], dict[str, Any]] = dict, app: PhoneUpdate | None = None):
         self.store, self.folder, self.emit, self.status = store, folder, emit, status
+        self.app = app or PhoneUpdate()
         self.port, self.fingerprint = 0, ""
         self._server: ThreadingHTTPServer | None = None
         self._secret, self._secret_until, self._wrong = "", 0.0, 0
@@ -212,11 +214,16 @@ class Link:
                         break
                     self.store.changed.wait(min(left, 5))
             return 200, {"changed": self.store.last_seq() > since, **self._about()}
+        if path == "/app":  # the phone's own update, a piece at a time
+            about = self.app.about()
+            if not about or about["sha256"] != body["sha256"]:
+                return 410, {"error": "That update was replaced by a newer one. Try again."}
+            return 200, {"data": self.app.piece(int(body["offset"]))}
         return 404, {"error": "Unknown request"}
 
     def _about(self) -> dict[str, Any]:
         return {"name": socket.gethostname(), "hosts": addresses(), "port": self.port, "time": now_iso(),
-                **self.status()}
+                "app": self.app.about(), **self.status()}
 
 
 class _Server(ThreadingHTTPServer):

@@ -1357,7 +1357,7 @@
 "text": "read my WhatsApp messages",
 "tool": null,
 "args": {},
-"reply": "Imported WhatsApp chats stay on your Windows computer. Search them on its Chats page. I can't see live messages or send any.",
+"reply": "Imported WhatsApp chats stay on your Windows computer. Search them on its Imported chats page. I can't see live messages or send any.",
 "topic": "whatsapp",
 "pending": null,
 "more": []

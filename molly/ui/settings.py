@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QKeySequenceEdit,
     QMessageBox, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget)
 
-from .. import startup
+from .. import __version__, startup
 from ..config import Config, models_dir
 from ..llm import ModelUnavailable
 from ..voice import audio, clone
@@ -188,6 +188,10 @@ class SettingsDialog(QDialog):
                             label("Molly starts quietly in the tray, near the clock.", "dim", wrap=True)]
         if problem:
             parts.append(label(problem, "overdue", wrap=True))
+        self.update_check = QCheckBox("Look for a new version once a day", checked=self.config.update_check)
+        parts += [label("Updates", "section"),
+                  label(f"You have version {__version__}. Checking contacts GitHub and sends nothing about you. Nothing is installed until you say so.", "dim", wrap=True),
+                  self.update_check, _row(button("Check for updates", self._check_updates))]
         parts.append(label("Connections", "section"))
         self.claude_history = QCheckBox("Let Molly list and search my Claude Code sessions on this computer", checked=self.config.claude_history)
         self.claude_work = QCheckBox("Let Molly start Claude Code sessions, within my Claude plan's limits", checked=self.config.claude_work)
@@ -195,6 +199,11 @@ class SettingsDialog(QDialog):
         services = self.window_.assistant.services.all.values()
         parts += [label(f"{i.label}: {s.state.value}. {s.detail}".strip(), "dim", wrap=True) for i in services for s in [i.status()]]
         return self._page(*parts)
+
+    def _check_updates(self) -> None:
+        window = self.window_
+        self.reject()  # the answer appears in the main window
+        window.check_updates(asked=True)
 
     def _voice_tab(self) -> QWidget:
         piper = [(p.stem, p.stem) for p in sorted((models_dir() / "piper").glob("*.onnx"))]
@@ -253,7 +262,7 @@ class SettingsDialog(QDialog):
         self.find_button = button("Find my key", self._find_key)
         self.ptt_button = button("Test the talk key", self._test_key)
         self.mic_status = label("The microphone is off. It is only used for these tests and while you hold the "
-                                "talk key. When you speak, the level should reach the green part of the bar.", "dim", wrap=True)
+                                "talk key. When you speak, the level should reach the marked part of the bar.", "dim", wrap=True)
         self.mic_status.setMinimumHeight(96)  # room for the longest explanation
         self.mic_status.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.whisper = _combo([("Fastest (base.en)", "base.en"), ("Balanced (small.en)", "small.en"),
@@ -298,6 +307,7 @@ class SettingsDialog(QDialog):
         c.overlay_screen, c.animations = self.screen_.currentData(), self.animate.isChecked()
         c.claude_history = self.claude_history.isChecked() or self.claude_work.isChecked()
         c.claude_work = self.claude_work.isChecked()
+        c.update_check = self.update_check.isChecked()
         c.command_key = self.shortcut.keySequence().toString(QKeySequence.SequenceFormat.PortableText)
 
     def _fail(self, text: str) -> None:

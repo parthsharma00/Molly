@@ -61,7 +61,7 @@ class VoiceActivity : ComponentActivity() {
 
         Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { finish() }, Alignment.BottomCenter) {
             Surface(Modifier.widthIn(max = 520.dp).fillMaxWidth().clickable(remember { MutableInteractionSource() }, null) {},
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, shadowElevation = 12.dp) {
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp, shadowElevation = 12.dp) {
                 Column(Modifier.navigationBarsPadding().imePadding().padding(20.dp, 16.dp, 20.dp, 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(when {
@@ -76,7 +76,7 @@ class VoiceActivity : ComponentActivity() {
                         IconButton({ startActivity(Intent(this@VoiceActivity, MainActivity::class.java)); finish() }) { Icon(Icons.Chat, "Open Molly") }
                         IconButton({ finish() }) { Icon(Icons.Close, "Close") }
                     }
-                    if (voice.listening) LinearProgressIndicator({ voice.level }, Modifier.fillMaxWidth(), drawStopIndicator = {})
+                    Presence(mood(paused, voice, writing != null || job != null), Modifier.fillMaxWidth().height(72.dp), voice.level)
                     val heard = voice.heard.ifEmpty { messages.lastOrNull { it["role"] == "user" }?.text("text").orEmpty() }
                     if (heard.isNotEmpty()) Text(heard, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val answer = writing ?: messages.lastOrNull()?.takeIf { it["role"] == "assistant" }?.text("text").orEmpty()

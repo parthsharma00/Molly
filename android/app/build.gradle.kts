@@ -12,8 +12,9 @@ android {
         applicationId = "app.molly"
         minSdk = 31  // Android 12, the first with on-device speech recognition
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        // Each commit gives a higher number, which is how the phone knows a build is newer. -PappCode=N sets one by hand.
+        versionCode = providers.gradleProperty("appCode").orElse(providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText).get().trim().toInt()
+        versionName = "0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

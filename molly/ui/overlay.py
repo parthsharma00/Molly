@@ -19,19 +19,19 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QScro
 from ..config import Config
 from ..voice.audio import LOUD_DB, decibels, meter
 
-PILL, EDGE = QColor(17, 20, 19, 246), QColor(255, 255, 255, 30)
-TEXT, DIM, ACCENT = QColor("#eef3f0"), QColor("#9fada6"), QColor("#7fd1ae")
+PILL, EDGE = QColor(30, 31, 32, 246), QColor(255, 255, 255, 30)
+TEXT, ACCENT, YOU = QColor("#e3e3e3"), QColor("#8ab4f8"), QColor("#f0919c")  # lighter versions of theme.FLOW
 WIDTH, HEIGHT, MARGIN = 500, 340, 10
 SIZES = {"listening": (228, 44), "thinking": (132, 40), "speaking": (400, 48), "reply": (400, 48),
          "done": (108, 40), "notice": (440, 64)}
 BARS = 22
 
 STYLE = """
-* { color: #eef3f0; font-family: "Segoe UI Variable Text"; font-size: 14px; background: transparent; border: none; }
+* { color: #e3e3e3; font-family: "Segoe UI Variable Text"; font-size: 14px; background: transparent; border: none; }
 QPushButton { background: rgba(255,255,255,26); border-radius: 13px; padding: 4px 13px; min-height: 18px; }
 QPushButton:hover { background: rgba(255,255,255,48); }
-QPushButton#stop { color: #f2857b; }
-QLabel#heard { color: #9fada6; }
+QPushButton#stop { color: #f2b8b5; }
+QLabel#heard { color: #b4b8bc; }
 QScrollBar:vertical { width: 7px; background: transparent; }
 QScrollBar::handle:vertical { background: rgba(255,255,255,60); border-radius: 3px; min-height: 24px; }
 QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: none; height: 0; }
@@ -322,11 +322,10 @@ class Overlay(QWidget):
 
     def _wave(self, p: QPainter, left: float, width: float, bars: int = BARS) -> None:
         step, y = width / bars, self._rect.center().y()
-        p.setPen(QPen(ACCENT, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
         for i, level in enumerate(self._shown[-bars:]):
             half = 1 + level * 11
             x = left + (i + 0.5) * step
-            color = QColor(ACCENT)
+            color = QColor(YOU if self.state == "listening" else ACCENT)
             if self.state == "listening" and level < meter(LOUD_DB):
                 color.setAlphaF(0.45)  # moving, but too quiet
             p.setPen(QPen(color, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
@@ -356,7 +355,7 @@ class CommandBox(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setWindowTitle("Molly command")
         self.setFixedSize(500, 72)
-        self.setStyleSheet(STYLE + "QLineEdit { font-size: 15px; selection-background-color: #2f6b53; }")
+        self.setStyleSheet(STYLE + "QLineEdit { font-size: 15px; selection-background-color: #0b57d0; }")
         self.config = config
         self._previous = 0
         self.input = QLineEdit(self)
@@ -406,7 +405,7 @@ class CommandBox(QWidget):
     def paintEvent(self, event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(QPen(QColor(127, 209, 174, 130), 1.2))
+        p.setPen(QPen(QColor(138, 180, 248, 150), 1.2))
         p.setBrush(PILL)
         p.drawRoundedRect(QRectF(10.5, 10.5, self.width() - 21, 51), 25, 25)
 

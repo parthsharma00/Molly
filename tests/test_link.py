@@ -361,3 +361,16 @@ def test_shared_command_cases_are_current(monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "write_text", lambda self, text, **_: tmp_path.joinpath("x").write_bytes(text.encode()))
     module["main"]()
     assert json.loads(tmp_path.joinpath("x").read_bytes()) == json.loads(saved)
+
+
+def test_only_a_paired_phone_can_fetch_the_phone_app(server):
+    _, _, link, _ = server
+    folder = link.app.folder
+    folder.mkdir(parents=True)
+    (folder / "molly-phone.apk").write_bytes(b"app")
+    (folder / "molly-phone.json").write_text(json.dumps({"code": 9, "version": "0.2", "size": 3, "sha256": "ab"}))
+    assert call(link, "/app", {"sha256": "ab", "offset": 0})[0] == 401
+    token, _ = pair_phone(link)
+    assert call(link, "/status", {}, token)[1]["app"]["code"] == 9
+    assert call(link, "/app", {"sha256": "ab", "offset": 0}, token) == (200, {"data": "YXBw"})
+    assert call(link, "/app", {"sha256": "old", "offset": 0}, token)[0] == 410

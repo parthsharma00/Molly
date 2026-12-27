@@ -42,3 +42,6 @@ android/**/build/
 
 # Working copies used while developing
 .claude/
+
+# Phone app builds waiting for the phone
+/updates/

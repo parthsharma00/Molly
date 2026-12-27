@@ -125,7 +125,7 @@ def test_choosing_conversations_and_deleting_on_the_chats_page(window, app, tmp_
     window._on_event("show_whatsapp", {"query": "lantern"})
     page.refresh()
     assert window.pages.currentWidget() is page and "lantern" in words(page)
-    assert "See the Chats page" in window._search_whatsapp("phone", "lantern")
+    assert "See the Imported chats page" in window._search_whatsapp("phone", "lantern")
     page.search.clear()
     monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
     page._typing.stop()
@@ -220,3 +220,57 @@ def test_choosing_a_voice_clip(window, app, tmp_path, monkeypatch):
     page._delete_voice()
     assert clone.saved_voice() is None
     window.hide()
+
+
+def test_every_phrase_in_the_guide_is_understood_without_the_model(window, monkeypatch):
+    from molly.business import MetaAds
+    from molly.integrations import State, Status
+    monkeypatch.setattr(MetaAds, "status", lambda self: Status(State.AVAILABLE))
+    from molly.router import match
+    from molly.ui.guide import SAY
+    understood = lambda text: match(text) or any(i.match(text, False) for i in window.assistant.services.all.values())
+    assert [p for _, phrases in SAY for p in phrases if not understood(p)] == []
+
+
+def test_guide_and_examples_fill_the_box_without_sending(window, app):
+    window.show(), window.go("Chat")
+    assert window.chat.stack.currentIndex() == 2  # an empty chat shows the start screen
+    window.by_name["Guide"].try_it("list my tasks")
+    app.processEvents()
+    assert window.pages.currentWidget() is window.chat and window.chat.input.toPlainText() == "list my tasks"
+    assert not window.store.messages(window.assistant.conversation_id)
+
+
+def test_a_finished_task_folds_away(window, app):
+    task = window.store.create("task", title="Essay")
+    window.show(), window.go("Tasks")
+    app.processEvents()
+    row = window.by_name["Tasks"].list.widget().findChild(QCheckBox)
+    row.setChecked(True)
+    assert window.store.tasks("done")
+    end = time.time() + 3
+    while time.time() < end and window.by_name["Tasks"].list.widget().findChild(QCheckBox):
+        app.processEvents()
+        time.sleep(0.01)
+    assert not window.by_name["Tasks"].list.widget().findChild(QCheckBox)
+
+
+def test_an_update_waits_for_the_user(window, app, monkeypatch):
+    from molly.update import Update, UpdateProblem
+    installed = []
+    monkeypatch.setattr(window.updater, "check", lambda: Update("abc", ["New look"]))
+    monkeypatch.setattr(window.updater, "install", installed.append)
+    def settle():
+        end = time.time() + 3
+        while time.time() < end and window._update_busy:
+            app.processEvents()
+            time.sleep(0.01)
+    window.check_updates(), settle()
+    assert window.update_button.isVisibleTo(window) and not installed
+    def fail():
+        raise UpdateProblem("No internet")
+    monkeypatch.setattr(window.updater, "check", fail)
+    window.check_updates(), settle()
+    assert window.notice.text() != "No internet"  # a daily check that fails says nothing
+    window.check_updates(asked=True), settle()
+    assert window.notice.text() == "No internet" and window.update_ready

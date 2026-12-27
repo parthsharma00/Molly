@@ -18,8 +18,16 @@ elif args[:2] == ["auth", "status"]:
     print(os.environ.get("FAKE_AUTH") or json.dumps({"loggedIn": True, "authMethod": "claude.ai", "subscriptionType": "pro"}))
 else:
     prompt = sys.stdin.read()
+    turn = Path(os.environ["FAKE_LOG"] + ".turn")
+    while True:  # one at a time, because Windows can lose a line when two programs append at once
+        try:
+            turn.touch(exist_ok=False)
+            break
+        except OSError:
+            time.sleep(0.01)
     with open(Path(os.environ["FAKE_LOG"]), "a", encoding="utf-8") as f:
         f.write(json.dumps({"args": args, "prompt": prompt, "cwd": os.getcwd(), "key": os.environ.get("ANTHROPIC_API_KEY")}) + "\n")
+    turn.unlink()
     session = args[args.index("--resume") + 1] if "--resume" in args else f"session-{os.getpid()}"
     say(type="system", subtype="init", session_id=session, cwd=os.getcwd(), apiKeySource="ANTHROPIC_API_KEY" if "paid" in prompt else "none")
     say(type="assistant", message={"content": [{"type": "text", "text": "Reading the files."}]})

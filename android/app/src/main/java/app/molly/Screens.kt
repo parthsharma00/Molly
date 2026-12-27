@@ -1,5 +1,6 @@
 package app.molly
 
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -24,20 +25,19 @@ private fun MollyApp.act(tool: String, vararg args: Pair<String, String>): Actio
 
 // Chat
 @Composable
-fun ChatScreen(app: MollyApp, onSpeak: () -> Unit) {
+fun ChatScreen(app: MollyApp, typed: String, onType: (String) -> Unit, mood: Mood, onGuide: () -> Unit, onSpeak: () -> Unit) {
     val version = app.changes
     val chat by app.assistant.conversation.collectAsState()
     val writing by app.assistant.writing.collectAsState()
     val paused by app.control.paused.collectAsState()
     val link by app.link.state.collectAsState()
     val voice by app.voice.state.collectAsState()
-    var typed by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable { mutableStateOf<String?>(null) }
     val messages = remember(version, chat) { app.store.messages(chat) }
     val jobs = remember(version) { app.store.jobs() }.groupBy { it.text("message_id") }.mapValues { it.value.first() }
     val list = rememberLazyListState()
     val found = search?.let { q -> remember(version, q) { if (q.isBlank()) emptyList() else app.store.searchMessages(q) } }
-    LaunchedEffect(messages.size, writing?.length, search == null) { if (search == null && messages.isNotEmpty()) list.scrollToItem(messages.size) }
+    LaunchedEffect(messages.size, writing?.length, search == null) { if (search == null) list.scrollToItem(messages.size) }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.End) {
@@ -58,19 +58,16 @@ fun ChatScreen(app: MollyApp, onSpeak: () -> Unit) {
                 return@LazyColumn
             }
             if (messages.isEmpty()) item {
-                Column(Modifier.padding(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("What can I help with?", style = MaterialTheme.typography.headlineSmall)
-                    Quiet("Try \"add task finish lab report by Friday\" or \"remind me to call mum at 7pm\". Type \"help\" to see everything that works offline.")
-                }
+                Start(mood, onType, onGuide)
             }
-            items(messages, { it.text("id") }) { m -> Bubble(app, m, jobs[m.text("id")], link, paused) }
+            items(messages, { it.text("id") }) { m -> Box(Modifier.animateItem(fadeInSpec = tween(260), fadeOutSpec = tween(120))) { Bubble(app, m, jobs[m.text("id")], link, paused) } }
             item(key = "end") { writing?.let { Bubble(it.ifEmpty { "Thinking on this phone…" }, false) } }
         }
         val job = jobs.values.firstOrNull { it["conversation_id"] == chat && it["status"] in OPEN_JOB }
         val busy = writing != null || voice.speaking || job?.get("status") == "running"
-        val send = { if (app.assistant.submit(typed, "typed")) typed = "" }
+        val send = { if (app.assistant.submit(typed, "typed")) onType("") }
         Row(Modifier.padding(12.dp, 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            Composer(typed, { typed = it }, if (paused) "Paused. Type \"resume\"" else "Message Molly", send, Modifier.weight(1f))
+            Composer(typed, onType, if (paused) "Paused. Type \"resume\"" else "Message Molly", send, Modifier.weight(1f))
             when {
                 busy -> FilledIconButton({ app.assistant.interrupt(); if (job?.get("status") == "running") app.assistant.cancelJob(job) }, Modifier.size(52.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError)) { Icon(Icons.Stop, "Stop") }
@@ -83,8 +80,8 @@ fun ChatScreen(app: MollyApp, onSpeak: () -> Unit) {
 
 @Composable
 private fun Bubble(text: String, mine: Boolean) = Row(Modifier.fillMaxWidth(), if (mine) Arrangement.End else Arrangement.Start) {
-    Surface(Modifier.widthIn(max = 320.dp), RoundedCornerShape(18.dp),
-        if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(Modifier.widthIn(max = 320.dp), if (mine) RoundedCornerShape(20.dp, 20.dp, 5.dp, 20.dp) else RoundedCornerShape(20.dp, 20.dp, 20.dp, 5.dp),
+        if (mine) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
         SelectionContainer { Text(text.replace("**", ""), Modifier.padding(14.dp, 10.dp)) }
     }
 }
@@ -140,13 +137,13 @@ fun TasksScreen(app: MollyApp, say: (String) -> Unit) {
             FilterChip(done, { done = true }, { Text("Done") })
         } }
         if (tasks.isEmpty()) item { Quiet(if (done) "No finished tasks yet." else "No open tasks.") }
-        items(tasks, { it.text("id") }) { TaskRow(app, it) { editing = it } }
+        items(tasks, { it.text("id") }) { Box(Modifier.animateItem()) { TaskRow(app, it) { editing = it } } }
     }
     editing?.let { EditTask(app, it, say) { editing = null } }
 }
 
 @Composable
-private fun TaskRow(app: MollyApp, task: Row, edit: (() -> Unit)? = null) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun TaskRow(app: MollyApp, task: Row, edit: (() -> Unit)? = null) = Tile(start = 4.dp) {
     val done = task["status"] == "done"
     Checkbox(done, { now ->
         app.store.setTaskDone(task.text("id"), now)
@@ -163,7 +160,7 @@ private fun TaskRow(app: MollyApp, task: Row, edit: (() -> Unit)? = null) = Row(
 }
 
 @Composable
-private fun ReminderRow(app: MollyApp, r: Row) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun ReminderRow(app: MollyApp, r: Row) = Tile {
     Column(Modifier.weight(1f)) {
         Text(r.text("text"))
         Quiet(friendly(r.text("due_at")) + (r["repeat"]?.let { ", $it" } ?: ""))
@@ -231,7 +228,7 @@ fun MemoryScreen(app: MollyApp, say: (String) -> Unit) {
         item { OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search memory") }, singleLine = true) }
         if (rows.isEmpty()) item { Quiet(if (query.isBlank()) "Nothing saved yet. Molly only remembers what you ask it to." else "Nothing matches.") }
         items(rows, { it.text("id") }) { m ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Tile(Modifier.animateItem()) {
                 Text(m.text("text"), Modifier.weight(1f))
                 TextButton({
                     app.store.delete("memory", m.text("id"))
@@ -254,7 +251,7 @@ fun ActivityScreen(app: MollyApp) {
     Page {
         section("Changed on both devices", conflicts) { Conflict(app, it) }
         section("Waiting on Windows", jobs) { job ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Tile {
                 Column(Modifier.weight(1f)) { Text(job.text("request"), maxLines = 3); Quiet(jobText(job, link)) }
                 TextButton({ app.assistant.cancelJob(job) }) { Text("Cancel") }
             }
@@ -295,12 +292,12 @@ fun Quiet(text: String) = Text(text, style = MaterialTheme.typography.bodySmall,
 
 @Composable
 fun Page(content: LazyListScope.() -> Unit) =
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
 
 private fun LazyListScope.section(title: String, rows: List<Row>, row: @Composable (Row) -> Unit) {
     if (rows.isEmpty()) return
     item(key = title) { Text(title, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium) }
-    items(rows, { it.text("id") }) { row(it) }
+    items(rows, { it.text("id") }) { Box(Modifier.animateItem()) { row(it) } }
 }
 
 /** [add] returns true once the text is used, which clears the box. */

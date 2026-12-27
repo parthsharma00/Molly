@@ -4,7 +4,7 @@ A private personal assistant for Windows and Android. It runs on your own device
 
 She keeps your tasks and reminders, talks and listens, follows school deadlines and your calendar, reports on your ads and sales, and works with Claude Code. The language model runs on your laptop. This is a development version: see [what has and hasn't been checked](docs/PROGRESS.md).
 
-![Today, with an advertising change waiting for approval](docs/images/today.png)
+![Molly's start screen, with her ribbon and examples to try](docs/images/start.png)
 
 Every picture here uses made-up data.
 
@@ -28,11 +28,21 @@ If something isn't working, this shows which parts are ready:
 .\.venv\Scripts\python.exe -m molly --check
 ```
 
+The first time Molly opens she shows the **Guide** page: how to reach her, things to say with a **Try** button, and what you can connect.
+
 Closing the window keeps Molly in the tray, so reminders and push to talk still work. To have her ready after every sign-in, tick **Settings > General > Start Molly when I sign in to Windows**. She then starts in the tray without opening the window.
 
 ### Tray menu
 
 Right-click the Molly icon near the clock. It shows whether she is ready, listening, processing, speaking or paused, and offers Open Molly, Voice settings, Silent mode, Pause, Resume and Quit. Pause is the same as Stop in the window. Quit ends every Molly process and gives the graphics memory back. Ollama, a separate app, keeps running.
+
+### The ribbon
+
+The ribbon under Molly's name shows what she is doing. Rose means she is hearing you, blue means she is speaking, all the colours moving fast mean she is thinking, and a flat grey line means she is paused. Movement follows the Windows **Animation effects** setting, and **Settings > Overlay and shortcut** can turn it off.
+
+### Updates
+
+Molly looks for a new version on GitHub once a day. When there is one, **Update Molly** appears above Settings. It lists what's new, and nothing is installed until you press **Update and restart**. If the new version can't start on your computer, she goes back to the old one. You can check by hand, or turn the daily check off, in **Settings > General**. The phone app gets its updates from this laptop: see [updates](docs/UPDATES.md).
 
 ## Use
 
@@ -98,6 +108,8 @@ To report a problem, run this in the Molly folder, speak when asked, and paste t
 
 The **School** page connects eDimension, school email, a timetable and Google Calendar. Each is off until you set it up, and [the guide](docs/CONNECT.md) explains how.
 
+![Today](docs/images/today.png)
+
 ![The School page](docs/images/school.png)
 
 - "What is due this week?", "Did any deadline change?", "What new assignments were added?"
@@ -140,7 +152,7 @@ Molly reads the files WhatsApp and Instagram themselves export. She does not con
 
 1. In WhatsApp on your phone, open a chat, then **⋮ > More > Export chat > Include media**. Save it and move the ZIP to this laptop.
    For Instagram, export your information with Messages included, as HTML or JSON.
-2. In Molly, open **Chats** and choose the ZIP, or the folder you extracted it to. An Instagram export holds every conversation, so tick the ones to import. Nothing from the others is kept.
+2. In Molly, open **Imported chats** and choose the ZIP, or the folder you extracted it to. An Instagram export holds every conversation, so tick the ones to import. Nothing from the others is kept.
 3. Voice notes are turned into text on this laptop. You can keep using Molly meanwhile.
 
 The page shows progress, missing attachments, transcripts, and messages that sound like a task or promise. Nothing becomes a task until you press **Add task**, and each suggestion links back to its message. Search covers messages and voice notes together.
@@ -226,7 +238,7 @@ Alt held → faster-whisper ──────┤
 | `molly/assistant.py`, `molly/scheduler.py` | Run requests and reminders |
 | `molly/store.py`, `molly/sync.py` | Database, and merging changes from both devices |
 | `molly/link.py` | The phone server: pairing, encryption, syncing |
-| `molly/whatsapp.py`, `molly/ui/connect.py` | Chat imports, and the Chats and Phone pages |
+| `molly/whatsapp.py`, `molly/ui/connect.py` | Chat imports, and the Imported chats and Phone pages |
 | `molly/exports.py`, `molly/instagram.py` | Open exports as streams, and read Instagram's HTML and JSON |
 | `molly/persona.py`, `molly/habits.py`, `molly/reference.py`, `molly/ui/personality.py` | The learned writing style, its permission, and its page |
 | `android/` | The phone app, in Kotlin and Jetpack Compose |
@@ -234,6 +246,8 @@ Alt held → faster-whisper ──────┤
 | `molly/voice/` | Push to talk, microphone, speech recognition, spoken replies |
 | `molly/voice/clone.py`, `clone_worker.py` | The custom voice, in its own process and `.venv-voice` |
 | `molly/ui/` | The window, tray, settings and floating overlay |
+| `molly/ui/presence.py`, `molly/ui/guide.py` | The ribbon and other movement; the guide and start screen |
+| `molly/update.py` | Updates for this app, and handing new builds to the phone |
 | `molly/startup.py`, `molly/launch.pyw` | Start with Windows |
 | `molly/integrations.py` | Where outside services plug in, and what each can do right now |
 | `molly/conversation.py`, `molly/names.py` | Follow-ups, corrections and misheard names |

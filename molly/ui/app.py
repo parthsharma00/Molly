@@ -4,15 +4,17 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import logging
+import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QHBoxLayout, QMainWindow, QMenu, QMessageBox, QStackedWidget, QSystemTrayIcon, QVBoxLayout,
+    QApplication, QFrame, QHBoxLayout, QMainWindow, QMenu, QMessageBox, QSystemTrayIcon, QVBoxLayout,
     QWidget)
 
 from ..assistant import Assistant
@@ -21,22 +23,29 @@ from ..link import Link, LinkError
 from ..llm import ModelUnavailable
 from ..store import Store
 from ..tools import Tool
-from ..voice.audio import read_file
+from ..update import Update, UpdateProblem, Updater, restart_command
+from ..voice.audio import decibels, meter, read_file
 from ..voice.controller import VoiceController
 from ..voice.stt import SAMPLE_RATE
 from ..voice.tts import Speaker
 from ..whatsapp import NOTE_LIMIT_S, Transcript, WhatsApp
+from .. import __version__
 from . import theme
 from .business import BusinessPage
 from .claude import ClaudePage
 from .connect import ChatsPage, PhonePage
+from .guide import GuidePage
 from .overlay import CommandBox, GlobalHotkey, Overlay, OverlayDirector
 from .pages import ActivityPage, ChatPage, MemoryPage, Page, ScrollList, TasksPage, TodayPage, button, label
 from .personality import PersonalityPage
+from .presence import NavGlow, Pages, Presence, glyph
 from .school import SchoolPage
 from .settings import SettingsDialog
 
 log = logging.getLogger(__name__)
+GROUPS = {"": ("Chat", "Today", "Tasks", "Memory"), "Connections": ("School", "Business", "Claude", "Phone"),
+          "About Molly": ("Personality", "Chats", "Activity", "Guide")}
+NAMES = {"Claude": "Claude Code", "Chats": "Imported chats"}  # where the button says more than the page's name
 
 
 class Bridge(QObject):
@@ -54,8 +63,8 @@ class MainWindow(QMainWindow):
     def __init__(self, store: Store, config: Config):
         super().__init__()
         self.setWindowTitle("Molly")
-        self.resize(1040, 720)
-        self.setMinimumSize(760, 500)
+        self.resize(1120, 780)
+        self.setMinimumSize(800, 520)
         self.store, self.config = store, config
         self.bridge = Bridge()
         self.bridge.event.connect(self._on_event)
@@ -84,6 +93,8 @@ class MainWindow(QMainWindow):
         self.overlay.open_clicked.connect(lambda: (self.go("Chat"), self.bring_up(), self.director.clear()))
         self.command.submitted.connect(self._command)
         self.hotkey = GlobalHotkey(self._command_key)
+        self.updater, self.update_ready = Updater(), None
+        self._update_busy, self._update_checked = "", 0.0
         self._build()
         self._build_tray()
         self._show_stopped(self.assistant.control.stopped)
@@ -102,23 +113,32 @@ class MainWindow(QMainWindow):
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         self._tick()
+        if not self.store.get_meta("guide_seen"):
+            self.store.set_meta("guide_seen", "1")
+            self.go("Guide")
         threading.Thread(target=self.assistant.preload_model, name="model-load", daemon=True).start()
 
     # Layout
     def _build(self) -> None:
         side = QFrame(objectName="side")
-        side.setFixedWidth(210)
+        side.setFixedWidth(226)
         nav = QVBoxLayout(side)
         nav.setContentsMargins(14, 22, 14, 16)
         nav.setSpacing(4)
         brand = label("Molly", "brand")
-        brand.setContentsMargins(12, 0, 0, 12)
+        brand.setContentsMargins(12, 0, 0, 0)
         nav.addWidget(brand)
+        self.presence = Presence(self.config, 40)
+        nav.addWidget(self.presence)
+        self.status = label("Checking the model…", "dim", wrap=True)
+        self.status.setContentsMargins(12, 0, 0, 10)
+        nav.addWidget(self.status)
         self.chat, self.today = ChatPage(self.assistant), TodayPage(self.assistant)
         self.chats_page = ChatsPage(self.assistant, self.whatsapp)
         self.personality = PersonalityPage(self.assistant, self.whatsapp, self.speaker)
         self.phone = PhonePage(self.assistant, self.link, self.set_phone_sync)
-        # Every page, in order. The name is what the button says and what go() takes.
+        guide = GuidePage(self.assistant, self._try, self.go, self.open_settings, lambda: len(self.link.peers()))
+        # The names that go() takes. GROUPS has their order.
         self.by_name: dict[str, Page] = {
             "Chat": self.chat,
             "Today": self.today,
@@ -131,24 +151,33 @@ class MainWindow(QMainWindow):
             "Chats": self.chats_page,
             "Personality": self.personality,
             "Phone": self.phone,
+            "Guide": guide,
         }
-        self.pages = QStackedWidget()
+        self.pages = Pages(self.config)
         self.nav: dict[str, QWidget] = {}
-        links = ScrollList(spacing=4)  # scrolls when the window is short
-        for i, (name, page) in enumerate(self.by_name.items(), 1):
-            self.pages.addWidget(page)
-            b = button(name, lambda name=name: self.go(name), "nav")
-            b.setCheckable(True)
-            if i <= 9:
-                b.setShortcut(f"Ctrl+{i}")
-                b.setToolTip(f"Ctrl+{i}")
-            self.nav[name] = b
-            links.add(b)
+        links = ScrollList(spacing=1)  # scrolls when the window is short
+        for group, names in GROUPS.items():
+            if group:
+                title = label(group, "group")
+                title.setContentsMargins(12, 12, 0, 3)
+                links.add(title)
+            for name in names:
+                self.pages.addWidget(self.by_name[name])
+                b = button(NAMES.get(name, name), lambda name=name: self.go(name), "nav")
+                b.setCheckable(True)
+                self.nav[name] = b
+                if (i := len(self.nav)) <= 9:
+                    b.setShortcut(f"Ctrl+{i}")
+                    b.setToolTip(f"Ctrl+{i}")
+                links.add(b)
+        links.box.setContentsMargins(0, 0, 0, 0)
+        self.glow = NavGlow(links.widget(), self.config)
         nav.addWidget(links, 1)
-        self.status = label("Checking the model…", "dim", wrap=True)
-        self.status.setContentsMargins(12, 0, 0, 6)
-        nav.addWidget(self.status)
-        nav.addWidget(button("Settings", lambda: self.open_settings(), "nav"))
+        self.update_button = button("Update Molly", self.show_update, "primary")
+        self.update_button.hide()
+        nav.addWidget(self.update_button)
+        self.settings_button = button("Settings", lambda: self.open_settings(), "nav")
+        nav.addWidget(self.settings_button)
         self.stop_button = button("Stop", self.toggle_stop, "stop")
         self.stop_button.setShortcut("Ctrl+.")
         nav.addSpacing(6)
@@ -179,7 +208,15 @@ class MainWindow(QMainWindow):
         outer.addWidget(side)
         outer.addLayout(main, 1)
         self.setCentralWidget(root)
+        self.chat.guide.connect(lambda: self.go("Guide"))
+        self._show_icons()
+        QApplication.instance().styleHints().colorSchemeChanged.connect(self._show_icons)
         self.chat.refused.connect(lambda: self.show_notice("Molly is paused. Press Resume, then send again."))
+
+    def _show_icons(self) -> None:
+        for name, b in {**self.nav, "Settings": self.settings_button}.items():
+            b.setIcon(glyph(name))
+            b.setIconSize(QSize(18, 18))
 
     def _build_tray(self) -> None:
         self.tray = QSystemTrayIcon(theme.icon(), self)
@@ -207,12 +244,89 @@ class MainWindow(QMainWindow):
 
     # Actions
     def go(self, name: str) -> None:
-        self.pages.setCurrentWidget(self.by_name[name])
+        self.pages.show_page(self.by_name[name])
+        self.glow.follow(self.nav[name])
         for other, b in self.nav.items():
             b.setChecked(other == name)
         self.pages.currentWidget().refresh()
         if name == "Chat":
             self.chat.input.setFocus()
+
+    def _try(self, phrase: str) -> None:
+        self.go("Chat")
+        self.chat.search.clear()
+        self.chat.suggest(phrase)
+
+    # Updates
+    def check_updates(self, asked: bool = False) -> None:
+        """Once a day, or when the user asks. Only an answer the user asked for reports a problem."""
+        if self._update_busy:
+            return
+        self._update_busy, self._update_checked = "checking", time.monotonic()
+
+        def work() -> None:
+            found, problem = None, ""
+            try:
+                found = self.updater.check()
+            except UpdateProblem as exc:
+                problem = str(exc)
+            except Exception:
+                log.exception("Update check failed")
+                problem = "Molly couldn't look for updates. The log has the details."
+            self.bridge.emit_event("update_found", {"update": found, "problem": problem, "asked": asked})
+        threading.Thread(target=work, name="update-check", daemon=True).start()
+
+    def show_update(self) -> None:
+        update: Update | None = self.update_ready
+        if not update or self._update_busy:
+            return
+        box = QMessageBox(QMessageBox.Icon.NoIcon, "Update Molly", "A new version of Molly is ready", parent=self)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setInformativeText("What's new:\n" + "\n".join(f"•  {c}" for c in update.changes)
+                               + "\n\nMolly will restart. Anything she's doing now will stop, and your data stays as it is.")
+        install = box.addButton("Update and restart", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is not install:
+            return
+        self._update_busy = "installing"
+        self.update_button.setEnabled(False)
+        self.update_button.setText("Updating…")
+
+        def work() -> None:
+            problem = ""
+            try:
+                self.updater.install(update)
+            except UpdateProblem as exc:
+                problem = str(exc)
+            except Exception:
+                log.exception("Update failed")
+                problem = "The update didn't finish. The log has the details."
+            self.bridge.emit_event("updated", {"problem": problem})
+        threading.Thread(target=work, name="update", daemon=False).start()
+
+    def _on_update_found(self, data: dict[str, Any]) -> None:
+        self._update_busy = ""
+        if not data["problem"]:
+            self.update_ready = data["update"]
+        self.update_button.setVisible(self.update_ready is not None)
+        if data["asked"]:
+            if data["problem"]:
+                self.show_notice(data["problem"])
+            elif self.update_ready:
+                self.show_update()
+            else:
+                self.show_notice(f"You have the newest version of Molly, {__version__}.")
+
+    def _on_updated(self, data: dict[str, Any]) -> None:
+        self._update_busy = ""
+        self.update_button.setEnabled(True)
+        self.update_button.setText("Update Molly")
+        if data["problem"]:
+            self.show_notice(data["problem"])
+            return
+        subprocess.Popen(restart_command(), creationflags=subprocess.DETACHED_PROCESS, close_fds=True)
+        self.quit()
 
     def toggle_stop(self) -> None:
         control = self.assistant.control
@@ -253,7 +367,7 @@ class MainWindow(QMainWindow):
             return f"Nothing in your imported chats matches '{query}'."
         if source != "phone":
             self.bridge.emit_event("show_whatsapp", {"query": query})
-        return f"Found {found} match{'es' if found != 1 else ''} for '{query}'. See the Chats page on Windows."
+        return f"Found {found} match{'es' if found != 1 else ''} for '{query}'. See the Imported chats page on Windows."
 
     def _command_key(self) -> None:
         self.command.toggle()
@@ -323,6 +437,8 @@ class MainWindow(QMainWindow):
     def _tick(self) -> None:
         """Every 30 seconds: recheck the model, and keep "overdue" and "today" current."""
         threading.Thread(target=self._check_model, daemon=True).start()
+        if self.config.update_check and (not self._update_checked or time.monotonic() - self._update_checked > 86_400):
+            self.check_updates()
         if self.isVisible() and self.pages.currentWidget() is self.today:
             self.today.refresh()
 
@@ -354,12 +470,23 @@ class MainWindow(QMainWindow):
         elif problem:
             text = "Model offline. Commands still work."
         else:
-            text = f"Ready: {self.config.model}"
+            text = "Ready"
         self.status.setText(text)
-        self.status.setToolTip(problem)
+        for ribbon in (self.presence, self.chat.start.presence):
+            ribbon.set_state(state)
+        busy = state in ("listening", "processing", "speaking")
+        if self.stop_button.property("busy") != busy:
+            self.stop_button.setProperty("busy", busy)
+            self.stop_button.style().unpolish(self.stop_button)
+            self.stop_button.style().polish(self.stop_button)
+        self.status.setToolTip(problem or f"Language model: {self.config.model}")
         self.tray_status.setText(f"Molly is {state}")
         self.tray.setToolTip(f"Molly is {state}")
         self.tray.setIcon(theme.icon(state))
+
+    def _show_level(self, level: float) -> None:
+        self.presence.set_level(level)
+        self.chat.start.presence.set_level(level)
 
     def _show_stopped(self, stopped: bool) -> None:
         self.banner.setVisible(stopped)
@@ -421,6 +548,13 @@ class MainWindow(QMainWindow):
             self._show_status()
         elif name == "level":
             self.chat.set_level(data["level"])
+            self._show_level(meter(float(decibels(data["level"]))))
+        elif name == "speech_level":
+            QTimer.singleShot(int(data["delay"] * 1000), self, lambda: self._show_level(data["level"] * 1.8))  # when it is heard
+        elif name == "update_found":
+            self._on_update_found(data)
+        elif name == "updated":
+            self._on_updated(data)
         elif name == "notice":
             self.show_notice(data["text"])
             if not self.isActiveWindow() and self.config.overlay == "never" and not self._settings:

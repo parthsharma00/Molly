@@ -66,7 +66,7 @@ private val ON_WINDOWS = setOf("edimension", "myportal", "email", "calendar", "m
 private val PLANNED = mapOf(
     "telegram" to "read or send Telegram messages",
 )
-private const val WHATSAPP = "Imported WhatsApp chats stay on your Windows computer. Search them on its Chats page. I can't see live messages or send any."
+private const val WHATSAPP = "Imported WhatsApp chats stay on your Windows computer. Search them on its Imported chats page. I can't see live messages or send any."
 private const val NEEDS_WINDOWS = "runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings."
 
 private fun explain(app: String, again: String): String {

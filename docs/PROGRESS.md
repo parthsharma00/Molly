@@ -1,6 +1,6 @@
 # Progress
 
-Where the work stands, for picking it up again. Updated 25 December 2026.
+Where the work stands, for picking it up again. Updated 27 December 2026.
 
 ## Finished, and how each part was checked
 
@@ -16,6 +16,9 @@ Where the work stands, for picking it up again. Updated 25 December 2026.
 | Sales spreadsheet | Yes | No | | No |
 | WhatsApp and Instagram imports, learned style | Yes | Yes, made-up chats | | No |
 | Sync between Windows and phone | Yes | Yes | Yes | No real phone |
+| New look, ribbon and guide | Yes | Pictures of every page, not a visible window | Yes | No real phone |
+| Laptop updates | Yes | A throwaway copy updated and restarted itself | | Not from GitHub yet |
+| Phone updates | Yes | Yes | Fetched and installed from a test laptop app | No real phone |
 | Microphone, talk key, voices | Yes | Room noise only | Not tried | No |
 
 The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 on the known requests (2 runs), and 12 of 12 on new wordings (1 run, after fixing what the first try of 9 of 12 showed).

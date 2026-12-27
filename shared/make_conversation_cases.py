@@ -39,7 +39,7 @@ class Fixed(datetime):
 NO_CLAUDE = "runs on your Windows computer, so this needs the Molly app for Windows. Pair this phone with it in Settings."
 SAY = "Claude Code " + NO_CLAUDE
 YES_SAY, GOT_SAY = "Yes, Claude Code. It " + NO_CLAUDE, "Got it, Claude Code. It " + NO_CLAUDE
-WHATSAPP = "Imported WhatsApp chats stay on your Windows computer. Search them on its Chats page. I can't see live messages or send any."
+WHATSAPP = "Imported WhatsApp chats stay on your Windows computer. Search them on its Imported chats page. I can't see live messages or send any."
 
 
 def windows(**more):

@@ -58,6 +58,7 @@ class Config:
     quiet_to: str = "07:30"
     briefing_at: str = "08:00"
     review_at: str = "21:00"
+    update_check: bool = True  # look for a new version once a day; installing always waits for the user
     # School. Links and passwords are in Windows Credential Manager, not here
     school_email: str = "off"  # off | outlook (classic, on this computer) | imap
     school_address: str = ""  # the account to read; empty means Outlook's main one

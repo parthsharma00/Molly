@@ -15,6 +15,10 @@ Synergy is now Molly: a private assistant for Windows and Android that runs on y
 - Claude Code sessions: search, summarise, start, continue and review
 - WhatsApp and Instagram imports, and a writing style learned with permission
 
+- A new look for both apps, with a ribbon that shows when Molly hears, thinks and speaks
+- A guide in both apps, with examples to try
+- Updates: the laptop from GitHub, the phone from the laptop, always after you agree
+
 **Gone from Synergy**
 
 - Wake word, Gemini, Google speech recognition, Spotify and YouTube

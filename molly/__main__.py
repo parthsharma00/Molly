@@ -52,7 +52,19 @@ def check() -> int:
     return int(missing)
 
 
+def wait_for(pid: int) -> None:
+    """After an update, let the old copy finish before this one opens the same data."""
+    kernel = ctypes.windll.kernel32
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel.OpenProcess(0x100000, False, pid)  # SYNCHRONIZE
+    if handle:
+        kernel.WaitForSingleObject(ctypes.c_void_p(handle), 60_000)
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+
+
 def main() -> int:
+    if "--after" in sys.argv[:-1] and (pid := sys.argv[sys.argv.index("--after") + 1]).isdigit():
+        wait_for(int(pid))
     if "--check-mic" in sys.argv:
         try:
             from .voice.audio import check_microphone

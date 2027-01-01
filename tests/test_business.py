@@ -28,6 +28,10 @@ def ago(n):
     return TODAY - timedelta(days=n)
 
 
+def local(n):  # a spreadsheet goes by this computer's own date
+    return date.today() - timedelta(days=n)
+
+
 class Meta:
     """Enough of the API: two campaigns, three ads, paging, errors, and writes that take effect."""
 
@@ -399,8 +403,8 @@ def book(tmp_path):
     book.active.title = "Notes"
     sheet = book.create_sheet("Sales")
     for row in (["Mug Shop sales"], [], ["Order date", "Order no", "Product", "Total"],
-                [ago(1), "1", "Blue mug", 40], [ago(1), "1", "Red mug", "$20.00"], [ago(2), "2", "Blue mug", 40.5],
-                [ago(9), "3", "Red mug", 50], ["soon", "4", "Red mug", 5], [ago(1), "5", "Red mug", None], [], [ago(1), "6", "Red mug", "=1+1"], ["Total", None, None, 155.5]):
+                [local(1), "1", "Blue mug", 40], [local(1), "1", "Red mug", "$20.00"], [local(2), "2", "Blue mug", 40.5],
+                [local(9), "3", "Red mug", 50], ["soon", "4", "Red mug", 5], [local(1), "5", "Red mug", None], [], [local(1), "6", "Red mug", "=1+1"], ["Total", None, None, 155.5]):
         sheet.append(row)
     path = tmp_path / "books" / "sales.xlsx"
     path.parent.mkdir()
@@ -409,7 +413,7 @@ def book(tmp_path):
 
 
 def test_a_spreadsheet_is_read_and_never_touched(molly, book):
-    os.utime(book, (time.time() - 5000,) * 2)
+    os.utime(book, (time.time() - (5000 if datetime.now().hour > 1 else 0),) * 2)
     before = book.read_bytes(), book.stat().st_mtime_ns, sorted(p.name for p in book.parent.iterdir())
     with open(book, "r+b"):  # as when Excel has it open
         molly.business.sheet.choose(str(book))
@@ -429,12 +433,12 @@ def test_a_spreadsheet_is_read_and_never_touched(molly, book):
 
 def test_a_saved_spreadsheet_is_read_again(molly, tmp_path):
     path = tmp_path / "s.csv"
-    path.write_text(f"Date;Amount\n{ago(0)};1,50\n", encoding="utf-8")
+    path.write_text(f"Date;Amount\n{local(0)};1,50\n", encoding="utf-8")
     source = molly.checks.sources["spreadsheet"]
     assert not source.ready()
     molly.business.sheet.choose(str(path))
     assert not source.ready() and "1.50 from 1 row" in ask(molly, "my sales today")
-    path.write_text(f"Date;Amount\n{ago(0)};10,50\n{ago(0)};3\n", encoding="utf-8")
+    path.write_text(f"Date;Amount\n{local(0)};10,50\n{local(0)};3\n", encoding="utf-8")
     assert source.ready() and "13.50 from 2 rows" in ask(molly, "compare this month with last month")
     path.unlink()
     text = ask(molly, "my sales today")

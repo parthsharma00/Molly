@@ -168,7 +168,8 @@ These are **emulator** results. None of them is a phone result.
 
 Updates through Android's install sessions:
 
-EMULATOR RESULTS: TO FILL
+- One tap installed an update without a question, and the data stayed.
+- Android's own question, a refusal, a lost connection, Cancel, another key, an older version and a damaged file were all handled. The details are in [PROGRESS.md](PROGRESS.md).
 
 ### Never checked on a real phone
 

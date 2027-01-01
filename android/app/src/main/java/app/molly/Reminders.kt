@@ -61,7 +61,10 @@ class Reminders(private val context: Context, private val store: Store, private 
         if (job["status"] == "done") "Windows answered" else "Windows couldn't finish", job.text("result").ifEmpty { job.text("request") })
 
     /** About Molly herself, such as a finished update. */
-    fun news(title: String, text: String) = show("molly", 1, title, text)
+    fun news(title: String, text: String) = show("molly", NEWS, title, text)
+    fun clearNews() = notifications.cancel(NEWS)
+
+    private companion object { const val NEWS = 1 }
 
     private fun show(channel: String, id: Int, title: String, text: String) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&

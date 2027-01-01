@@ -41,7 +41,7 @@ class MollyApp : Application() {
         scope.launch { reminders.run() }
         link.schedulePeriodic()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityStarted(a: Activity) { if (visible++ == 0) link.open() }
+            override fun onActivityStarted(a: Activity) { if (visible++ == 0) { link.open(); reminders.clearNews() } }
             override fun onActivityStopped(a: Activity) { if (--visible == 0) { link.close(); voice.cancel(); if (store.unsent() > 0) link.kick() } }
             override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
             override fun onActivityResumed(a: Activity) = Unit

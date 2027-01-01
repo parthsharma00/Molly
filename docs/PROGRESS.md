@@ -19,7 +19,7 @@ Where the work stands, for picking it up again. Updated 1 January 2027.
 | New look, ribbon and guide | Yes | Pictures of every page, not a visible window | Yes | No real phone |
 | Laptop updates | Yes | A throwaway copy updated and restarted itself | | Not from GitHub yet |
 | Phone updates: the laptop's side | Yes | Yes, before the latest changes | Fetched from a test laptop app, before the latest changes | No real phone |
-| Phone updates: installing with one tap | See below | | See below | No real phone |
+| Phone updates: installing with one tap | Yes | | Yes, details below | No real phone |
 | Microphone, talk key, voices | Yes | Room noise only | Not tried | No |
 
 The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 on the known requests (2 runs), and 12 of 12 on new wordings (1 run, after fixing what the first try of 9 of 12 showed).
@@ -32,7 +32,18 @@ The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 
 - The first update from build 44 or older still uses the old way, so Android asks once more.
 - Not known until a real phone is tried: whether Samsung skips the question, and what Auto Blocker does. The steps are in [ANDROID.md](ANDROID.md).
 
-EMULATOR RESULTS: TO FILL
+**Seen on the emulator** (Android 16, test builds, a test laptop app; 1 January 2027):
+
+- One tap installed a same-key update with no question from Android, and the data stayed. This worked several times.
+- With **Allow from this source** off, nothing was fetched, and **Open settings** opened the right page.
+- When Android asked, its window opened. Approving, declining, leaving it and coming back were all handled. To make Android ask, its limit on silent updates was raised for the test.
+- A cut download carried on from where it stopped. **Cancel** started again from zero.
+- Refused, with the old app kept: another key, an older version, a damaged file, and a wrong checksum.
+- The first update from an old build used the old way, with one more tap.
+
+**Not explained:** once, approving in Android's window did nothing. Approving a second time worked, and it did not happen again.
+
+**Not tested:** a real block by the phone (only simulated), real storage failures, Android 12 to 15, and any real phone.
 
 ## Next
 

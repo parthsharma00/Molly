@@ -207,19 +207,12 @@ class Link(private val context: Context, private val store: Store, private val s
         state.value = LinkState()
     }
 
-    /** Copies a new version of this app from Windows, a piece at a time. */
+    /** Copies a new version of this app from Windows, a piece at a time. Carries on with what [to] already holds. */
     suspend fun fetchApp(app: NewApp, to: File, progress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        to.outputStream().use { out ->
-            var done = 0L
-            while (done < app.size) {
-                val answer = call("/app", JSONObject().put("sha256", app.sha256).put("offset", done), readMs = 60_000)
-                val piece = Base64.decode(answer.getString("data"), Base64.DEFAULT)
-                if (piece.isEmpty()) throw IOException("The download ended early")
-                out.write(piece)
-                done += piece.size
-                progress(done.toFloat() / app.size)
-            }
-        }
+        fetchPieces(app.size, to, { offset ->
+            val answer = call("/app", JSONObject().put("sha256", app.sha256).put("offset", offset), readMs = 60_000)
+            try { Base64.decode(answer.optString("data"), Base64.DEFAULT) } catch (e: IllegalArgumentException) { throw IOException("Unreadable piece", e) }
+        }, progress = progress)
     }
 
     // Syncing

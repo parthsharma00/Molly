@@ -24,6 +24,7 @@ class Reminders(private val context: Context, private val store: Store, private 
     init {
         notifications.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_HIGH))
         notifications.createNotificationChannel(NotificationChannel("answers", "Answers from Windows", NotificationManager.IMPORTANCE_DEFAULT))
+        notifications.createNotificationChannel(NotificationChannel("molly", "Updates to Molly", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
     /** Fires whatever is due and sets the next alarm. While paused, due reminders wait for Resume. */
@@ -59,6 +60,9 @@ class Reminders(private val context: Context, private val store: Store, private 
     fun answered(job: Row) = show("answers", job.text("id").hashCode(),
         if (job["status"] == "done") "Windows answered" else "Windows couldn't finish", job.text("result").ifEmpty { job.text("request") })
 
+    /** About Molly herself, such as a finished update. */
+    fun news(title: String, text: String) = show("molly", 1, title, text)
+
     private fun show(channel: String, id: Int, title: String, text: String) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             android.os.Build.VERSION.SDK_INT >= 33) return
@@ -77,6 +81,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         app.scope.launch {
             try {
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) app.update.replaced()
                 if (app.reminders.run() > 0) {
                     app.link.kick()
                     withTimeoutOrNull(8_000) { app.link.sync() }  // so Windows doesn't remind you as well

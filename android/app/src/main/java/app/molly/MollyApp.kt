@@ -23,6 +23,7 @@ class MollyApp : Application() {
     lateinit var voice: Voice private set
     lateinit var assistant: Assistant private set
     private var visible = 0
+    val onScreen get() = visible > 0
 
     override fun onCreate() {
         super.onCreate()
@@ -31,7 +32,7 @@ class MollyApp : Application() {
         actions = Actions(store)
         reminders = Reminders(this, store, control)
         link = Link(this, store, scope, ::onSynced)
-        update = AppUpdate(this, link, scope)
+        update = AppUpdate(this, store, scope, Installer(this), link::fetchApp)
         llm = Llm(this, store, scope)
         voice = Voice(this, store) { heard ->
             if (!assistant.submit(heard, "voice")) voice.state.value = Voice.State(problem = "Molly is paused. Press Resume first.", heard = heard)

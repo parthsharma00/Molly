@@ -54,7 +54,7 @@ fun GuideScreen(link: LinkState, choose: (String) -> Unit, settings: () -> Unit)
         if (link.paired) Fact("Connected to ${link.name}", "Tasks, reminders, chats and notes stay the same on both. Harder questions go to your laptop while it's on.")
         else Fact("Not connected yet", "On your laptop, open Molly's Phone page, turn on the connection and choose Pair a phone. Then scan the code with this phone's camera.")
     }
-    item { Fact("Updates", "When your laptop has a newer phone app, a button appears at the top of the screen.") }
+    item { Fact("Updates", "When your laptop has a newer phone app, an Update button appears at the top of the screen. Nothing installs until you press it.") }
     item { Title("Good to know") }
     item { Fact("Pause stops everything", "Requests and reminders wait until you press Resume.") }
     item { Fact("The ribbon shows what she's doing", "Rose means she's hearing you, blue means she's speaking, all the colours moving fast mean she's thinking, and a flat grey line means she's paused.") }

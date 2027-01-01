@@ -14,7 +14,7 @@ class MediaTest {
     private fun song(query: String, vararg said: String, onSpotify: Boolean = false) = check(Search(query, onSpotify), *said)
 
     @Test fun buttons() {
-        check(Play, "play", "Play music.", "play some music", "play the music please", "resume the music", "continue playing", "unpause", "hey Molly, play music", "play something on Spotify", "play Spotify", "play it")
+        check(Play, "play", "Play music.", "play some music", "play the music please", "resume the music", "continue playing", "unpause the music", "hey Molly, play music", "play something on Spotify", "play Spotify")
         check(Pause, "pause the music", "Pause music", "can you pause the song?", "stop the music", "stop playing", "pause Spotify", "turn off the music", "turn the music off", "stop playing music")
         check(Next, "next song", "next track", "skip this song", "play the next song", "skip to the next track", "Skip song!")
         check(Previous, "previous song", "go back a song", "play the previous track")
@@ -73,7 +73,7 @@ class MediaTest {
     }
 
     @Test fun ordinaryTalkIsNotMusic() = check(null,
-        "", "!?", "let's play a game", "play a game", "play a game with me", "play the game", "play a word game", "play games", "play chess", "can you play chess?", "play chess with me",
+        "", "!?", "play it", "unpause", "let's play a game", "play a game", "play a game with me", "play the game", "play a word game", "play games", "play chess", "can you play chess?", "play chess with me",
         "play 20 questions", "play twenty questions with me", "play tic-tac-toe", "play hide and seek", "play trivia", "play football tomorrow", "play cricket at 5", "play the piano", "play guitar better",
         "play as a game master", "play as an interviewer", "play the role of an interviewer and ask me questions", "play devil's advocate", "play dumb", "play dead", "play it safe", "play it cool", "play it by ear",
         "play along", "play around with the idea", "play with me", "play with the settings", "play against me", "play store", "play is important for children", "play that", "play this", "play that again", "play is a verb",

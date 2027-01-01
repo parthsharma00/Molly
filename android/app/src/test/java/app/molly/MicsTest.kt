@@ -14,6 +14,8 @@ class MicsTest {
         val (mic, why) = pickMic("auto", listOf(phone, bike), true)
         assertTrue(mic == phone && "Bike" in why)
         assertEquals(wired to "", pickMic("auto", listOf(phone, wired), true))
+        assertEquals(bike to "", pickMic("auto", listOf(phone, wired, bike), false))
+        assertEquals(wired, pickMic("auto", listOf(phone, wired, bike), true).first)
     }
 
     @Test fun aChosenHeadsetIsKeptAndItsAbsenceIsSaid() {

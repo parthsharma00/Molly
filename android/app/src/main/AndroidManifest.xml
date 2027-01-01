@@ -61,6 +61,12 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".HandsFreeReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service android:name=".HandsFreeService" android:exported="false" android:foregroundServiceType="microphone" />
         <service android:name=".MollyInteractionService" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">
             <intent-filter><action android:name="android.service.voice.VoiceInteractionService" /></intent-filter>

@@ -10,6 +10,7 @@ class CallsTest {
     private val said = mutableListOf<String>()
     private val done = mutableListOf<String>()
     private var speechWorks = true
+    private var spokenToTheEnd = true
     private var hushed = 0
     private var now = 0L
     private val timers = mutableListOf<Pair<Long, () -> Unit>>()
@@ -42,7 +43,7 @@ class CallsTest {
         override fun stopListeningFor() { phrases = emptyList() }  // keeps heard, so a test can deliver a phrase late
     }
 
-    private val flow = CallFlow(phone, ears, { text, then -> said += text; if (speechWorks) then() }, { hushed++ }, { ms, work -> timers += now + ms to work })
+    private val flow = CallFlow(phone, ears, { text, then -> said += text; if (speechWorks) then(spokenToTheEnd) }, { hushed++ }, { ms, work -> timers += now + ms to work })
 
     private fun pass(ms: Long) {
         val until = now + ms
@@ -233,6 +234,24 @@ class CallsTest {
         phone.announce = false; speechWorks = false
         flow.ringing("0700 1"); hear("answer"); pass(60_000)
         assertTrue(done.isEmpty())
+    }
+
+    @Test fun nothingHappensWhenSpeechFailsOrIsCutShort() {
+        flow.ringing("0700 1")
+        spokenToTheEnd = false
+        hear("answer"); pass(60_000)
+        assertTrue(done.isEmpty()); assertTrue(ears.phrases.isEmpty())
+        flow.ended(); flow.ringing("0700 1"); pass(60_000)  // nor is anything listened for after an announcement that failed
+        assertTrue(done.isEmpty()); assertTrue(ears.phrases.isEmpty())
+    }
+
+    @Test fun noWordsIntoACallAnsweredByHand() {
+        flow.ringing("0700 1"); hear("decline"); pass(CallFlow.CANCEL_WAIT - 1)
+        phone.allowed = false; pass(1)
+        val before = said.size
+        flow.ended(); phone.allowed = true; phone.works = false
+        flow.ringing("0700 1"); hear("decline"); pass(CallFlow.CANCEL_WAIT); phone.state = CallState.BUSY; pass(60_000)
+        assertEquals(before + 2, said.size)  // the caller and "Declining.", but no complaint
     }
 
     @Test fun handsFreeSwitchedOff() {

@@ -16,13 +16,8 @@ import android.telephony.TelephonyManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -42,7 +37,7 @@ interface Phone {
     val state: CallState
     val announce: Boolean
     val answer: Boolean
-    /** Molly is paused or silent, or the phone is on silent, vibrate or Do Not Disturb. */
+    /** Molly is paused or silent, or can't be heard, or the phone is on silent, vibrate or Do Not Disturb. */
     val quiet: Boolean
     /** Looks in your contacts, then gives the name or null. */
     fun name(number: String, then: (String?) -> Unit)
@@ -54,9 +49,9 @@ interface Phone {
 
 /**
  * One incoming call, from ringing to done. Anything unexpected ends in doing nothing, and the phone just keeps ringing.
- * Everything here runs on one thread, the main one. [after] runs something later.
+ * [say] tells whether all of it was spoken. Everything here runs on one thread, the main one. [after] runs something later.
  */
-class CallFlow(private val phone: Phone, private val ears: Ears, private val say: (String, () -> Unit) -> Unit,
+class CallFlow(private val phone: Phone, private val ears: Ears, private val say: (String, (Boolean) -> Unit) -> Unit,
                private val hush: () -> Unit, private val after: (Long, () -> Unit) -> Unit) {
     /** DONE: nothing more for this call. LEAVE: you are in a call, so new ones are left alone until it ends. */
     private enum class Phase { FREE, NAMING, ANNOUNCING, LISTENING, TELLING, CHECKING, DONE, LEAVE }
@@ -113,7 +108,8 @@ class CallFlow(private val phone: Phone, private val ears: Ears, private val say
     private fun announce(who: String) {
         if (!still()) return stop()
         val next = mine(::listen)
-        say("$who is calling.", next)
+        val failed = mine(::stop)
+        say("$who is calling.") { all -> if (all) next() else failed() }
         after(SPEECH_WAIT, next)
     }
 
@@ -138,13 +134,15 @@ class CallFlow(private val phone: Phone, private val ears: Ears, private val say
         }
         if (!started) return stop()
         var said = false
-        say(if (accept) "Answering." else "Declining.", mine { if (!said) { said = true; after(CANCEL_WAIT, mine { act(accept) }) } })
+        say(if (accept) "Answering." else "Declining.") { all ->
+            if (at == step && !said) { if (all) { said = true; after(CANCEL_WAIT, mine { act(accept) }) } else stop() }
+        }
         after(SPEECH_WAIT, mine { if (!said) stop() })  // still not said, so it isn't done
     }
 
     private fun act(accept: Boolean) {
-        if (!still() || !phone.answer) return stop()
         ears.stopListeningFor()
+        if (!still() || !phone.answer) return stop()  // last, as declining would also end a call you had just answered yourself
         go(Phase.CHECKING)
         if (!(if (accept) phone.accept() else phone.decline())) return failed(accept)
         after(CHECK_WAIT, mine { if (phone.state == CallState.RINGING) failed(accept) else stop() })
@@ -152,7 +150,7 @@ class CallFlow(private val phone: Phone, private val ears: Ears, private val say
 
     private fun failed(accept: Boolean) {
         stop()
-        say("I couldn't ${if (accept) "answer" else "decline"} the call. Please use the phone's own buttons.") {}
+        if (phone.state == CallState.RINGING) say("I couldn't ${if (accept) "answer" else "decline"} the call. Please use the phone's own buttons.") {}
     }
 
     private fun still() = phone.state == CallState.RINGING && !phone.quiet
@@ -186,9 +184,9 @@ class CallFlow(private val phone: Phone, private val ears: Ears, private val say
     }
 }
 
-/** [say] speaks and then calls back. [hush] stops that. These and [ears] are used from the main thread. */
+/** [say] speaks and then tells whether all of it was spoken. [hush] stops that. These and [ears] are used from the main thread. */
 class Calls(private val context: Context, private val store: Store, private val scope: CoroutineScope, private val ears: Ears,
-            private val say: (String, () -> Unit) -> Unit, private val hush: () -> Unit = {}) {
+            private val say: (String, (Boolean) -> Unit) -> Unit, private val hush: () -> Unit = {}) {
     // Off without the permission, so taking it away in Android's settings is enough.
     var announce: Boolean get() = on("call_announce") && granted(Manifest.permission.READ_PHONE_STATE)
         set(v) = store.setMeta("call_announce", if (v) "1" else "0")
@@ -228,7 +226,7 @@ class Calls(private val context: Context, private val store: Store, private val 
             else -> CallState.IDLE
         }
 
-        override val quiet get() = on("stopped") || on("silent") || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
+        override val quiet get() = on("stopped") || on("silent") || audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
             notifications.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
 
         override fun name(number: String, then: (String?) -> Unit) {
@@ -244,7 +242,7 @@ class Calls(private val context: Context, private val store: Store, private val 
         override fun emergency(number: String) = number.isNotBlank() && attempt { telephony.isEmergencyNumber(number) } == true
 
         override fun accept() = attempt { telecom.acceptRingingCall() } != null
-        override fun decline() = attempt { telecom.endCall() } == true
+        override fun decline() = state == CallState.RINGING && attempt { telecom.endCall() } == true
 
         /** Null if Android refused. The reason isn't logged, as it could hold the number. */
         private fun <T> attempt(work: () -> T): T? = try { work() } catch (_: RuntimeException) { null }
@@ -312,24 +310,16 @@ fun CallSettings(app: MollyApp) {
             app.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }) { Text("Open Molly's permissions") }
     }
-    Quiet("Your usual phone app stays in charge. Molly does nothing when the phone is on silent, vibrate or Do Not Disturb, when Molly is silent or paused, or when you are already in a call. She keeps no record of who called.")
+    Quiet("Your usual phone app stays in charge. Molly does nothing when the phone is on silent, vibrate or Do Not Disturb, when Molly is silent or paused, when the media volume is at zero, or when you are already in a call. She keeps no record of who called.")
 
     explaining?.let { which ->
         AlertDialog({ explaining = null }, title = { Text(if (which == "announce") "Say who is calling?" else "Answer or decline by voice?") },
             text = {
                 Text(if (which == "announce") "Android will ask about three things:\n\nPhone: to notice when it rings. Needed.\n\nCall log: Android gives the caller's number only to apps allowed to read this. Molly doesn't read your past calls.\n\n" +
-                    "Contacts: to turn the number into a name.\n\nYou can refuse the last two. Molly then says \"an unknown number\". Nothing about your calls leaves this phone."
+                    "Contacts: to turn the number into a name.\n\nYou can refuse the last two. Molly then says \"an unknown number\". Molly sends nothing about your calls anywhere."
                 else "Android will ask about phone calls, if it hasn't already. Molly needs it to notice when the phone rings and to answer or decline for you. She only does that after hearing \"Molly answer\" or \"Molly decline\".")
             },
             confirmButton = { TextButton({ explaining = null; if (which == "announce") askAnnounce.launch(ANNOUNCE_NEEDS) else askAnswer.launch(ANSWER_NEEDS) }) { Text("Continue") } },
             dismissButton = { TextButton({ explaining = null }) { Text("Cancel") } })
     }
 }
-
-@Composable
-private fun Toggle(label: String, about: String, on: Boolean, set: (Boolean) -> Unit) =
-    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = set), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { Text(label); Quiet(about) }
-        Spacer(Modifier.width(12.dp))
-        Switch(on, null)
-    }

@@ -52,7 +52,7 @@ private val LEVELS = mapOf("zero" to 0, "ten" to 10, "twenty" to 20, "thirty" to
     "eighty" to 80, "ninety" to 90, "a hundred" to 100, "one hundred" to 100, "half" to 50, "full" to 100, "max" to 100, "maximum" to 100)
 
 private val COMMANDS = listOf(
-    MediaCommand.Play to whole("play(?: $MUSIC| something| it)?|unpause(?: $MUSIC)?|(?:resume|continue|start)(?: playing)? $MUSIC|(?:resume|continue|start) playing"),
+    MediaCommand.Play to whole("play(?: $MUSIC| something)?|unpause $MUSIC|(?:resume|continue|start)(?: playing)? $MUSIC|(?:resume|continue|start) playing"),
     MediaCommand.Pause to whole("(?:pause|stop)(?: playing)? $MUSIC|(?:pause|stop) playing|turn off $MUSIC|turn $MUSIC off"),
     MediaCommand.Next to whole("(?:(?:play|go to|skip to) )?(?:the )?next $SONG|skip (?:(?:the|this|that) )?$SONG|play next"),
     MediaCommand.Previous to whole("(?:(?:play|go to|go back to|skip to) )?(?:the )?previous $SONG|go back (?:a|one) $SONG"),
@@ -137,6 +137,7 @@ class Media(private val context: Context) {
     private val MediaController.app: String get() = if (packageName == SPOTIFY) "Spotify" else try {
         context.packageManager.run { getApplicationLabel(getApplicationInfo(packageName, 0)).toString() }
     } catch (_: PackageManager.NameNotFoundException) { "the music app" }  // Android hides most apps from each other
+    private val MediaController.appFirst: String get() = app.replaceFirstChar { it.uppercase() }  // at the start of a sentence
     private val MediaController.song get() = track?.toString() ?: "something, but it doesn't say what"
 
     private fun sessions(): List<MediaController> = try {
@@ -146,6 +147,10 @@ class Media(private val context: Context) {
     /** What a command is about: whatever is playing now, then Spotify, then the app used last. */
     private fun current() = sessions().let { all -> all.filter { it.active }.let { on -> on.firstOrNull { it.packageName == SPOTIFY } ?: on.firstOrNull() }
         ?: all.firstOrNull { it.packageName == SPOTIFY } ?: all.firstOrNull() }
+
+    /** Several apps are playing and none is Spotify, so there is no telling which one is meant. */
+    private fun unclear() = sessions().filter { it.active }.let { on -> on.size > 1 && on.none { it.packageName == SPOTIFY } }
+    private fun others(player: MediaController) = if (sessions().any { it.active && it.sessionToken != player.sessionToken }) " Another app is playing too." else ""
 
     private fun seen(milliseconds: Long, check: () -> Boolean): Boolean {
         val end = SystemClock.uptimeMillis() + milliseconds
@@ -170,31 +175,33 @@ class Media(private val context: Context) {
     }
 
     private fun play(): String {
-        val player = spotify() ?: current()
+        val player = current()
         if (player == null) {
             if (playing) return "Something is already playing."
             press(KeyEvent.KEYCODE_MEDIA_PLAY)  // Android passes this to the music app used last
             if (!seen(4000) { playing }) return "I pressed play, but nothing has started. Open your music app once, then ask again."
-            return current()?.let { "${it.app} is playing ${it.song}." } ?: "Something is playing now. $CANT_SEE"
+            return current()?.let { "${it.appFirst} is playing ${it.song}." } ?: "Something is playing now. $CANT_SEE"
         }
-        if (player.started) return "${player.app} is already playing ${player.song}."
+        if (player.started) return "${player.appFirst} is already playing ${player.song}." + others(player)
         player.transportControls.play()
-        return if (seen(4000) { player.started }) "${player.app} is playing ${player.song}." else "I asked ${player.app} to play, but it hasn't started."
+        return (if (seen(4000) { player.started }) "${player.appFirst} is playing ${player.song}." else "I asked ${player.app} to play, but it hasn't started.") + others(player)
     }
 
     private fun pause(): String {
         if (!playing) return NOTHING
+        if (unclear()) return UNCLEAR
         val player = current()
         if (player == null) {
             press(KeyEvent.KEYCODE_MEDIA_PAUSE)
             return if (seen(3000) { !playing }) "The music has stopped." else "I pressed pause, but something is still playing."
         }
         player.transportControls.pause()
-        return if (seen(3000) { !player.active }) "Paused ${player.app}." else "I asked ${player.app} to pause, but it's still playing."
+        return (if (seen(3000) { !player.active }) "Paused ${player.app}." else "I asked ${player.app} to pause, but it's still playing.") + others(player)
     }
 
     private fun skip(forward: Boolean): String {
         val which = if (forward) "next" else "previous"
+        if (unclear()) return UNCLEAR
         val player = current()
         if (player == null) {
             if (access || !playing) return NOTHING
@@ -204,7 +211,7 @@ class Media(private val context: Context) {
         val before = player.track
         val at = player.playbackState?.position ?: 0
         if (forward) player.transportControls.skipToNext() else player.transportControls.skipToPrevious()
-        if (seen(3000) { player.track.let { it != null && it != before } }) return if (player.active) "${player.app} is playing ${player.song}." else "${player.app} moved to ${player.song}, but it's paused."
+        if (seen(3000) { player.track.let { it != null && it != before } }) return if (player.active) "${player.appFirst} is playing ${player.song}." + others(player) else "${player.appFirst} moved to ${player.song}, but it's paused."
         // Most players go back to the start of the song first.
         if (!forward && before != null && at > 3000 && (player.playbackState?.position ?: at) < at) return "Back to the start of $before."
         return "I asked ${player.app} for the $which song, but didn't see it change." + if (player.packageName == SPOTIFY) " Spotify Free may limit skipping." else ""
@@ -212,8 +219,10 @@ class Media(private val context: Context) {
 
     private fun whatsPlaying(): String {
         if (!access) return if (playing) "Something is playing. $CANT_SEE" else NOTHING
+        val on = sessions().filter { it.active }
+        if (on.isNotEmpty()) return on.joinToString(" ") { "${it.appFirst} is playing ${it.song}." }
         val player = current() ?: return NOTHING
-        return if (player.active) "${player.app} is playing ${player.song}." else "Nothing is playing. ${player.app} is paused" + (player.track?.let { " on $it." } ?: ".")
+        return "Nothing is playing. ${player.appFirst} is paused" + (player.track?.let { " on $it." } ?: ".")
     }
 
     private fun volume(percent: Int? = null, change: (now: Int, max: Int) -> Int): String {
@@ -238,6 +247,7 @@ class Media(private val context: Context) {
         fun canSearch(player: MediaController) = (player.playbackState?.actions ?: 0) and PlaybackState.ACTION_PLAY_FROM_SEARCH != 0L
         val player = spotify()?.takeIf(::canSearch) ?: if (command.onSpotify || spotify() != null) null else current()?.takeIf(::canSearch)
         val name = player?.app ?: "Spotify"
+        val start = player?.appFirst ?: name
         fun target() = player?.takeIf { it.packageName != SPOTIFY } ?: spotify()  // Spotify's session can be new after it opens
         val old = target()
         val before = old?.track
@@ -252,10 +262,10 @@ class Media(private val context: Context) {
         val changed = seen(7000) { target()?.let { it.started && it.track != null && it.track != before } == true }
         val now = target()
         if (now?.started != true) return "I asked $name for \"$query\", but it hasn't started playing."
-        val track = now.track ?: return "$name is playing, but it doesn't say what."
+        val track = now.track ?: return "$start is playing, but it doesn't say what." + others(now)
         val right = looksLike(query, track.title, track.artist)
         if (!changed && wasOn && !right) return "I asked $name for \"$query\", but it's still playing $track."
-        return "$name is playing $track." + if (right || name != "Spotify") "" else " That may not be exactly what you asked for. $FREE"
+        return "$start is playing $track." + (if (right || name != "Spotify") "" else " That may not be exactly what you asked for. $FREE") + others(now)
     }
 
     /** Asks the Spotify app to open and play [query]. Returns why it couldn't, or null. */
@@ -277,13 +287,14 @@ class Media(private val context: Context) {
     private companion object {
         const val NOTHING = "I can't see anything playing on this phone."
         const val CANT_SEE = "To let me see which song is playing, turn on music access in Molly's settings."
+        const val UNCLEAR = "More than one app is playing, and I can't tell which one you mean, so I haven't changed anything."
         const val FREE = "Spotify Free may play something similar instead."
     }
 }
 
 @Composable
 fun MediaSettings(app: MollyApp) {
-    val media = remember { Media(app) }
+    val media = app.media
     var access by remember { mutableStateOf(media.access) }
     LifecycleResumeEffect(Unit) { access = media.access; onPauseOrDispose { } }  // it changes in Android's settings, not here
     Text("Music", style = MaterialTheme.typography.titleMedium)
@@ -292,7 +303,7 @@ fun MediaSettings(app: MollyApp) {
     Quiet(if (access) "Molly can see what is playing and control that app. You can turn this off at any time."
         else "Optional. Without it Molly can still press play, pause and skip, but can't see which song is playing or check that the right one started.")
     Quiet("Android has no separate permission for this. It calls it notification access, and it's powerful: an app that has it can read and dismiss all your " +
-        "notifications, including messages and sign-in codes. Molly uses it only to find the app playing music. She doesn't read, keep or send any notification.")
+        "notifications, including messages and sign-in codes. Molly uses it only to find the app playing music. She doesn't read, keep or send any notification. Song names in her replies stay in your chat, which your paired computer also gets.")
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
         OutlinedButton({
             val page = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)

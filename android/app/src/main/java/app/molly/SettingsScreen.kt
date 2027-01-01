@@ -31,6 +31,10 @@ fun SettingsScreen(app: MollyApp, say: (String) -> Unit, onPair: (Pairing) -> Un
         HorizontalDivider()
         HandsFreeSettings(app)
         HorizontalDivider()
+        CallSettings(app)
+        HorizontalDivider()
+        MediaSettings(app)
+        HorizontalDivider()
         ModelSettings(app, say)
         HorizontalDivider()
         Heading("Privacy")
@@ -84,7 +88,7 @@ private fun VoiceSettings(app: MollyApp) {
     Heading("Voice")
     Toggle("Silent", "Never speak replies", silent) { silent = it; app.voice.silent = it }
     if (!silent) Choices(listOf("voice" to "Speak replies when I speak", "always" to "Speak every reply", "never" to "Don't speak replies"), speak) { speak = it; app.voice.speak = it }
-    Quiet(if (app.voice.offlineAvailable) "Speech is recognised on this phone. The microphone is only on after you press the mic or the assistant button."
+    Quiet(if (app.voice.offlineAvailable) "Speech is recognised on this phone, after you press the mic or the assistant button. The microphone is off otherwise, unless you turn on hands-free below."
         else "This phone reports no offline speech recognition.")
     if (!app.voice.offlineAvailable) Toggle("Allow the phone's online speech service", "What you say would be sent to its provider, usually Google or Samsung", online) { online = it; app.voice.online = it }
     OutlinedButton({

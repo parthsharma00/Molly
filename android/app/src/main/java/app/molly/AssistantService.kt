@@ -17,6 +17,7 @@ import android.speech.SpeechRecognizer
 class MollyInteractionService : VoiceInteractionService() {
     override fun onReady() { super.onReady(); running = this; (application as MollyApp).handsFree.begin() }
     override fun onShutdown() { running = null; super.onShutdown() }
+    override fun onDestroy() { running = null; super.onDestroy() }
 
     companion object {
         private var running: MollyInteractionService? = null

@@ -12,13 +12,14 @@ import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Speech in and out. The microphone opens only from [listen], which only a tap or the assistant button calls,
- * and closes when you stop talking. Speech is recognised on the phone unless you allow the online service.
- * Call these from the main thread.
+ * Speech in and out. The microphone opens here only from [listen], after a tap, the assistant button or, when
+ * hands-free is on, "Hey Molly", and closes when you stop talking. Speech is recognised on the phone unless you allow the online service.
+ * Call these from the main thread. [whenFree] runs its argument once hands-free listening has let go of the microphone.
  */
-class Voice(private val context: Context, private val store: Store, private val onHeard: (String) -> Unit) {
+class Voice(private val context: Context, private val store: Store, private val whenFree: (() -> Unit) -> Unit, private val onHeard: (String) -> Unit) {
     data class State(val listening: Boolean = false, val working: Boolean = false, val heard: String = "", val level: Float = 0f,
                      val speaking: Boolean = false, val problem: String = "")
 
@@ -30,7 +31,9 @@ class Voice(private val context: Context, private val store: Store, private val 
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
-    private val waiting = mutableListOf<String>()
+    private var spoken = 0
+    private val after = ConcurrentHashMap<String, (Boolean) -> Unit>()
+    private val waiting = mutableListOf<Pair<String, (Boolean) -> Unit>>()
     val offlineAvailable get() = SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
     fun listen() {
@@ -70,7 +73,7 @@ class Voice(private val context: Context, private val store: Store, private val 
             }
         })
         state.value = State(listening = true)
-        recognizer.startListening(intent)
+        whenFree { if (this.recognizer === recognizer) recognizer.startListening(intent) }
     }
 
     private fun best(results: Bundle) = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
@@ -99,33 +102,51 @@ class Voice(private val context: Context, private val store: Store, private val 
     // Speaking
     fun shouldSpeak(source: String) = !silent && (speak == "always" || (speak == "voice" && source == "voice"))
 
-    fun say(text: String) {
-        if (silent || text.isBlank()) return
+    /** Speaks, then calls [then] once: true if it was all spoken, false if it failed, was cut short or Molly is silent. */
+    fun say(text: String, then: (Boolean) -> Unit = {}) {
+        if (silent || text.isBlank()) return tell(then, false)
+        state.update { it.copy(speaking = true) }  // from now, so hands-free doesn't listen to the start of it
         val engine = tts
         if (engine == null) {
-            waiting += text
+            waiting += text to then
             tts = TextToSpeech(context) { status -> context.mainExecutor.execute { start(status) } }
-        } else if (ttsReady) engine.speak(text.replace(Regex("[*#`]"), "").take(3500), TextToSpeech.QUEUE_ADD, null, "molly")
-        else waiting += text
+        } else if (ttsReady) {
+            val id = "molly${spoken++}"
+            after[id] = then
+            if (engine.speak(text.replace(Regex("[*#`]"), "").take(3500), TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) ended(id, false)
+        } else waiting += text to then
     }
 
     private fun start(status: Int) {
         val engine = tts ?: return
-        if (status != TextToSpeech.SUCCESS) { tts = null; waiting.clear(); return }
+        if (status != TextToSpeech.SUCCESS) { tts = null; drop(); return }
         ttsReady = true
         // Prefer a voice that is stored on the phone, so replies aren't sent anywhere to be spoken.
         engine.voices?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired && "notInstalled" !in it.features }
             ?.maxByOrNull { it.quality * 10 + if (it.locale == Locale.getDefault()) 5 else 0 }?.let { engine.voice = it }
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String?) = state.update { it.copy(speaking = true) }
-            override fun onDone(id: String?) = state.update { it.copy(speaking = false) }
-            override fun onStop(id: String?, interrupted: Boolean) = state.update { it.copy(speaking = false) }
-            @Deprecated("Deprecated in Java") override fun onError(id: String?) = state.update { it.copy(speaking = false) }
+            override fun onStart(id: String?) = Unit
+            override fun onDone(id: String?) = ended(id, true)
+            override fun onStop(id: String?, interrupted: Boolean) = ended(id, false)
+            @Deprecated("Deprecated in Java") override fun onError(id: String?) = ended(id, false)
         })
-        waiting.toList().also { waiting.clear() }.forEach(::say)
+        waiting.toList().also { waiting.clear() }.forEach { (text, then) -> say(text, then) }
     }
 
-    fun hush() { waiting.clear(); tts?.stop(); state.update { it.copy(speaking = false) } }
+    private fun tell(then: (Boolean) -> Unit, all: Boolean) = context.mainExecutor.execute { then(all) }
+
+    private fun ended(id: String?, all: Boolean) {
+        tell(after.remove(id ?: return) ?: return, all)
+        if (after.isEmpty()) state.update { it.copy(speaking = false) }
+    }
+
+    private fun drop() {
+        waiting.forEach { tell(it.second, false) }
+        waiting.clear()
+        state.update { it.copy(speaking = false) }
+    }
+
+    fun hush() { after.keys.forEach { ended(it, false) }; tts?.stop(); drop() }
 
     private companion object { val NO_LANGUAGE = setOf(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) }
 }

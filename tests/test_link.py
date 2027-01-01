@@ -1,7 +1,9 @@
 """Phone sync: merging, pairing, and running work at most once. A Python stand-in plays the phone."""
+import base64
 import hashlib
 import http.client
 import json
+import random
 import ssl
 import threading
 import time
@@ -19,6 +21,7 @@ from molly.link import Link, _allowed
 from molly.scheduler import Scheduler
 from molly.control import StopControl
 from molly.store import DDL, ENTITIES, Store, iso
+from molly.update import PIECE
 from molly.sync import apply_changes, export_changes, resolve_conflict
 
 SCHEMA = json.loads((Path(__file__).parent.parent / "shared/sync-v1.schema.json").read_text(encoding="utf-8"))
@@ -374,3 +377,36 @@ def test_only_a_paired_phone_can_fetch_the_phone_app(server):
     assert call(link, "/status", {}, token)[1]["app"]["code"] == 9
     assert call(link, "/app", {"sha256": "ab", "offset": 0}, token) == (200, {"data": "YXBw"})
     assert call(link, "/app", {"sha256": "old", "offset": 0}, token)[0] == 410
+    for offset in (-1, 3, "x"):
+        assert call(link, "/app", {"sha256": "ab", "offset": offset}, token)[0] == 400
+    (folder / "molly-phone.apk").unlink()
+    assert call(link, "/app", {"sha256": "ab", "offset": 0}, token)[0] == 410
+    assert call(link, "/status", {}, token)[1]["app"] is None
+
+
+def test_a_download_cut_partway_carries_on(server, tmp_path):
+    _, _, link, _ = server
+    data, token = random.Random(1).randbytes(2 * PIECE + 1000), pair_phone(link)[0]
+    sha256, folder, got = hashlib.sha256(data).hexdigest(), link.app.folder, tmp_path / "got.apk"
+    folder.mkdir(parents=True)
+    (folder / "molly-phone.apk").write_bytes(data)
+    (folder / "molly-phone.json").write_text(json.dumps({"code": 9, "version": "0.2", "size": len(data), "sha256": sha256}))
+
+    def fetch(offset):
+        status, answer = call(link, "/app", {"sha256": sha256, "offset": offset}, token)
+        assert status == 200
+        return base64.b64decode(answer["data"])
+
+    got.write_bytes(fetch(0))
+    conn = http.client.HTTPSConnection("127.0.0.1", link.port, context=ssl._create_unverified_context(), timeout=30)
+    conn.request("POST", "/app", json.dumps({"sha256": sha256, "offset": PIECE}), {"Authorization": f"Bearer {token}"})
+    assert len(conn.getresponse().read(1000)) == 1000
+    conn.sock.close()  # the connection drops in the middle of the second piece
+    conn.close()
+    link.stop()  # and Molly is closed and opened again
+    link.start(0, "127.0.0.1")
+    with open(got, "ab") as file:
+        while file.tell() < len(data):
+            file.write(fetch(file.tell()))
+    assert hashlib.sha256(got.read_bytes()).hexdigest() == sha256
+    assert data[12345:12345 + PIECE] == fetch(12345)  # any place will do

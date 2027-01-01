@@ -1,6 +1,6 @@
 # Progress
 
-Where the work stands, for picking it up again. Updated 27 December 2026.
+Where the work stands, for picking it up again. Updated 1 January 2027.
 
 ## Finished, and how each part was checked
 
@@ -18,10 +18,21 @@ Where the work stands, for picking it up again. Updated 27 December 2026.
 | Sync between Windows and phone | Yes | Yes | Yes | No real phone |
 | New look, ribbon and guide | Yes | Pictures of every page, not a visible window | Yes | No real phone |
 | Laptop updates | Yes | A throwaway copy updated and restarted itself | | Not from GitHub yet |
-| Phone updates | Yes | Yes | Fetched and installed from a test laptop app | No real phone |
+| Phone updates: the laptop's side | Yes | Yes, before the latest changes | Fetched from a test laptop app, before the latest changes | No real phone |
+| Phone updates: installing with one tap | See below | | See below | No real phone |
 | Microphone, talk key, voices | Yes | Room noise only | Not tried | No |
 
 The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 on the known requests (2 runs), and 12 of 12 on new wordings (1 run, after fixing what the first try of 9 of 12 showed).
+
+### Phone updates with one tap
+
+- The phone now hands a checked update to Android through an install session, so Android can skip its own question. If Android asks or blocks, Molly opens its window and says what to approve. Nothing installs without the tap on **Update**.
+- A download that was cut off carries on where it stopped.
+- The laptop refuses to offer an older build, or a different one with the same number. It never sends a piece of one build as part of another. It waits for the phone to finish reading before it replaces a build. Automated tests cover these, and a download cut partway and carried on with the right SHA-256.
+- The first update from build 44 or older still uses the old way, so Android asks once more.
+- Not known until a real phone is tried: whether Samsung skips the question, and what Auto Blocker does. The steps are in [ANDROID.md](ANDROID.md).
+
+EMULATOR RESULTS: TO FILL
 
 ## Next
 

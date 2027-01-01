@@ -11,11 +11,18 @@ This guide is for someone who has never installed an app from a file. It is writ
 - Can sync with Molly on your Windows computer, and hand it questions.
 - Claude Code runs on Windows. The phone passes those requests to it. If Windows is away, the chat says it is waiting, and sends the request once.
 
-It has no accounts and uses no paid services. It cannot read email, your calendar, eDimension, MyPortal, Meta Ads or Telegram. Those are not built yet, and Molly says so.
+It has no accounts and uses no paid services. The phone does not read email, your calendar, eDimension, MyPortal or Meta Ads itself. When it is paired, it passes those questions to Molly on Windows, which answers from what is [connected there](CONNECT.md). Telegram is not built yet, and Molly says so.
 
 ## Install it
 
-You only do this once. After that, [updates arrive from your laptop](UPDATES.md).
+You only do this once. After that, [updates arrive from your laptop](UPDATES.md), and normally need one tap on **Update** in Molly.
+
+For those updates, the app has two Android permissions:
+
+- **Install unknown apps**. Android shows it as **Allow from this source**. It is off until you turn it on for Molly, and you can turn it off again.
+- **Update apps without asking again** (`UPDATE_PACKAGES_WITHOUT_USER_ACTION`). It lets Android skip its own question after you press **Update**. Android may still ask.
+
+Molly only uses them to update herself.
 
 The file you need is `app-arm64-v8a-release.apk`. On the computer that builds Molly it is in `android\app\build\outputs\apk\release`. The `x86_64` file is for emulators only.
 
@@ -26,7 +33,7 @@ The file you need is `app-arm64-v8a-release.apk`. On the computer that builds Mo
 3. Android asks you to let that app install unknown apps. Allow it for this install. Then tap **Install**.
 4. Afterwards, you can switch the permission off again: **Settings > Apps > My Files > Install unknown apps**.
 
-Samsung's **Auto Blocker** may stop the install. It is under **Settings > Security and privacy > Auto Blocker**. It protects the phone, so turning it off is your decision. If you do turn it off, turn it back on after installing.
+Samsung's **Auto Blocker** may stop the install. It is under **Settings > Security and privacy > Auto Blocker**. It protects the phone, so turning it off is your decision. If you do turn it off, turn it back on after installing. It may also stop an update from your laptop. Molly then tells you, and leaves the setting to you.
 
 ### Way 2: install over USB with adb
 
@@ -159,6 +166,10 @@ These are **emulator** results. None of them is a phone result.
 - "Answer on phone" answered a waiting question. A Claude Code question does not offer it.
 - With the Gemma model, "I need to post the parcel on Monday, keep track of it" added a task.
 
+Updates through Android's install sessions:
+
+EMULATOR RESULTS: TO FILL
+
 ### Never checked on a real phone
 
 - Anything at all on a Galaxy A56.
@@ -167,6 +178,7 @@ These are **emulator** results. None of them is a phone result.
 - The side button.
 - Reminders after hours of battery saving.
 - Sync over real Wi-Fi or Tailscale.
+- Updates from the laptop: whether Samsung skips the question, asks, or blocks the update, and what Auto Blocker does.
 
 ## Checklist for your A56
 
@@ -181,3 +193,16 @@ These are **emulator** results. None of them is a phone result.
 9. Pair with Windows on home Wi-Fi. Add a task on each device and watch it cross.
 10. Turn Wi-Fi off, turn Tailscale on, and check that sync still works.
 11. With Windows closed, ask "show my claude code sessions". It should say it is waiting. Open Windows and check the answer arrives once.
+
+### Updating on your A56
+
+Pair with Windows first. Add a task you will recognise, so you can see that your data stays. Note your build number, Android version and One UI version.
+
+1. From build 44 or older, press **Update**. Android should ask once more, because the old app does the installing. Tap **Update**.
+2. Have a newer build put on the laptop. Press **Update**. If Molly asks for **Allow from this source**, turn it on, go back, and press **Update** again.
+3. Note what happens: no question, a question from Android, or a block. Note the exact words if there is a window.
+4. Molly should close, and a notification should say "Molly is updated". Open her and check the task, the pairing and any downloaded model.
+5. With the next build, turn Wi-Fi off halfway through the download. Molly should say the connection was lost. Turn Wi-Fi on and press **Update**. It should carry on, not start again.
+6. Press **Cancel** during a download. The Molly you have should keep working, and **Update** should still be offered.
+7. If Android asks, say no once. Molly should say nothing changed.
+8. If you normally keep Auto Blocker on, try an update with it on, and note whether it is stopped. Changing it is your decision.

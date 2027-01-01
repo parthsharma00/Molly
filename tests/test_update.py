@@ -3,10 +3,12 @@ import base64
 import hashlib
 import json
 import subprocess
+import threading
 
 import pytest
 
-from molly.update import PhoneUpdate, Updater, UpdateProblem
+from molly import update as update_module
+from molly.update import PIECE, PhoneUpdate, Updater, UpdateProblem
 
 
 def git(folder, *args):
@@ -81,19 +83,75 @@ def test_no_repository_and_no_connection_are_explained(tmp_path, copies):
         Updater(installed).check()
 
 
+def finished_build(folder, code, data):
+    folder.mkdir(exist_ok=True)
+    (folder / "arm.apk").write_bytes(data)
+    (folder / "output-metadata.json").write_text(json.dumps({"elements": [
+        {"filters": [{"value": "x86_64"}], "versionCode": code, "versionName": "0.2", "outputFile": "pc.apk"},
+        {"filters": [{"value": "arm64-v8a"}], "versionCode": code, "versionName": "0.2", "outputFile": "arm.apk"}]}))
+    return folder
+
+
 def test_the_phone_app_is_offered_whole(tmp_path):
-    build, app = tmp_path / "build", PhoneUpdate(tmp_path / "updates")
+    app = PhoneUpdate(tmp_path / "updates")
     assert app.about() is None
-    build.mkdir()
     data = bytes(range(256)) * 9000
-    (build / "arm.apk").write_bytes(data)
-    (build / "output-metadata.json").write_text(json.dumps({"elements": [
-        {"filters": [{"value": "x86_64"}], "versionCode": 7, "versionName": "0.2", "outputFile": "pc.apk"},
-        {"filters": [{"value": "arm64-v8a"}], "versionCode": 7, "versionName": "0.2", "outputFile": "arm.apk"}]}))
-    app.offer(build)
+    app.offer(finished_build(tmp_path / "build", 7, data))
     about, got = app.about(), b""
     while len(got) < about["size"]:
-        got += base64.b64decode(app.piece(len(got)))
+        got += base64.b64decode(app.piece(about["sha256"], len(got)))
     assert got == data and about["sha256"] == hashlib.sha256(data).hexdigest() and about["code"] == 7
     (app.folder / "molly-phone.apk").write_bytes(b"cut short")
     assert app.about() is None
+    assert app.piece(about["sha256"], 0) is None
+
+
+def test_an_older_or_different_build_does_not_replace_the_offered_one(tmp_path):
+    app, build = PhoneUpdate(tmp_path / "updates"), tmp_path / "build"
+    offered = app.offer(finished_build(build, 7, b"seven"))
+    assert app.offer(build) == offered  # the same build again is fine
+    with pytest.raises(UpdateProblem, match="newer than build 6"):
+        app.offer(finished_build(build, 6, b"six"))
+    with pytest.raises(UpdateProblem, match="different build 7"):
+        app.offer(finished_build(build, 7, b"other"))
+    assert app.about() == offered and base64.b64decode(app.piece(offered["sha256"], 0)) == b"seven"
+    assert not (app.folder / "molly-phone.new").exists()
+    assert app.offer(finished_build(build, 8, b"eight"))["code"] == 8
+
+
+def test_places_outside_the_file_are_refused(tmp_path):
+    app = PhoneUpdate(tmp_path / "updates")
+    about = app.offer(finished_build(tmp_path / "build", 7, b"seven"))
+    for offset in (-1, 5, 10**12):
+        with pytest.raises(ValueError):
+            app.piece(about["sha256"], offset)
+
+
+def test_a_build_replaced_while_it_is_read_is_never_mixed(tmp_path, monkeypatch):
+    app, build = PhoneUpdate(tmp_path / "updates"), tmp_path / "build"
+    old = app.offer(finished_build(build, 7, b"a" * (PIECE + 9)))
+    finished_build(build, 8, b"b" * (PIECE + 9))
+    look, looks = app.about, []
+
+    def about():  # the new build arrives just after the first look
+        found = look()
+        looks.append(found)
+        if len(looks) == 1:
+            PhoneUpdate(app.folder).offer(build)
+        return found
+    monkeypatch.setattr(app, "about", about)
+    assert app.piece(old["sha256"], PIECE) is None
+
+
+def test_a_build_waits_for_the_phone_to_finish_a_piece(tmp_path, monkeypatch):
+    app, build = PhoneUpdate(tmp_path / "updates"), tmp_path / "build"
+    old = app.offer(finished_build(build, 7, b"seven"))
+    finished_build(build, 8, b"eight")
+    reading = open(app.folder / "molly-phone.apk", "rb")
+    with monkeypatch.context() as quick:
+        quick.setattr(update_module.time, "sleep", lambda s: None)
+        with pytest.raises(UpdateProblem, match="in use"):
+            app.offer(build)
+    assert app.about() == old  # still offered, and still whole
+    threading.Timer(0.3, reading.close).start()
+    assert app.offer(build) == app.about() and app.about()["code"] == 8

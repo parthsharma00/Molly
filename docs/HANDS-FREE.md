@@ -4,7 +4,7 @@ Everything here is off until you turn it on. The mic button and the side button 
 
 **Not ready yet:** the part that recognises "Hey Molly" is not in the app. The switch says so and stays off. That also means answering calls by voice can't work yet. Saying who is calling, music commands, the microphone choice and the microphone test don't need it.
 
-It has been tried on an emulator, but not on a real phone or headset. See [Test results](#test-results).
+It has been tried on an emulator. No check on a real phone or headset has been recorded. See [Test results](#test-results).
 
 ## Setup
 
@@ -78,41 +78,7 @@ She also does nothing if hands-free goes off or another app takes the microphone
 
 ## Checks for the real phone and headset
 
-Write down what happened, not just yes or no.
-
-### Galaxy A56, before Hey Molly is in the app
-
-1. Microphone test: does the bar move, and does it name the right microphone?
-2. Installing build 65 from My Files: does Play Protect accept it?
-3. "Play X by Y on Spotify" with Spotify closed, paused and playing, with Molly on screen and from the side button. Which plan do you have, and did the right song play?
-4. Pause, next, previous, volume, and "what's playing". Is the spoken reply cut off when Spotify opens?
-5. Call from a contact, an unknown number and a hidden number. Can you hear the name over the ringtone? Try it locked too.
-6. Call on each SIM. Call during another call. WhatsApp call.
-7. Call after Molly has been closed for an hour. Does she still say who it is?
-
-### Galaxy A56, once Hey Molly is in the app
-
-1. Say it 20 times from 1 m and 20 times from 3 m, in a quiet room and with a TV on. Count how often she heard you.
-2. Leave it on for 8 hours without saying it. Note false wakes, battery at the start and end, and temperature (Settings shows them). Do the same without it on another day and compare.
-3. Leave the phone with its screen off for 1, 4 and 8 hours, with "Also while the phone is locked" on. Does she still answer? Is the notification still there?
-4. Say it on a locked phone with that option off. Nothing should happen, and the green dot should be off.
-5. Restart the phone, with Molly as the digital assistant app and without. Does listening come back, or does a notification ask you to open her?
-6. Update Molly while it is on. Same question.
-7. Take away the microphone permission while it is on, then open Molly.
-8. Press Turn off while she listens, and while she hears a request. Does the green dot go off?
-9. Press the mic button while it is on. Is the start of your sentence missing?
-10. Use the camera to film, and another voice recorder, while it is on. Does she say she can't hear, and come back after?
-11. "Molly answer", "Molly decline" and "Molly cancel" on test calls. Also answer by hand during the three seconds after "Declining", and check that the call goes on.
-
-### Bluetooth headset
-
-1. Test the microphone with the headset chosen. Does the bar follow the headset, and not the phone? Cover each in turn.
-2. Connect and disconnect it while she listens. How long until Settings names the right microphone?
-3. Play music on it with the automatic choice. Does the music keep its quality? Does it stay that way between songs?
-4. Stop the music. Does she go back to the headset after about ten seconds?
-5. Turn hands-free off. Does music sound normal again?
-6. Say "Hey Molly" into the headset, then a request with the phone in another room. Did she hear the request?
-7. Note the headset's own battery after an hour.
+They are parts C, D, G and H of [the Galaxy A56 checklist](A56-CHECKLIST.md). All of them are still pending.
 
 ## Test results
 
@@ -153,6 +119,6 @@ The phrase listener was a stand-in: a test signal instead of a voice. So nothing
 | "Play ... on Spotify" | "Spotify isn't installed". Spotify itself is **not tested** |
 | Bluetooth, two SIMs, hidden number, internet calls, battery | **Not tested** |
 
-**Galaxy A56:** not tried yet.
+**Galaxy A56:** pending. No check has been recorded.
 
-**Headset:** not tried yet.
+**Headset:** pending. No check has been recorded.

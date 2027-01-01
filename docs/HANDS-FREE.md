@@ -24,11 +24,11 @@ If the phone is locked, Molly closes the microphone. **Also while the phone is l
 
 ### Music
 
-Say or type "pause the music", "next song", "what's playing", "volume to 30 percent" or "play Blinding Lights on Spotify". There is no Spotify sign-in.
+Say or type "pause the music", "next song", "volume to 30 percent" or "play Blinding Lights on Spotify". There is no Spotify sign-in.
 
-Play, pause, skip and volume work without extra access. To see which app and song is playing, Molly needs music access: **Settings**, **Music**, **Open notification access settings**. If Android says the setting is restricted, open Molly's App info, press the three dots, choose **Allow restricted settings**, and try again.
+There is nothing to turn on. Molly can't see which song is playing, or whether the right one started. Android shows that only to apps with notification access. Molly doesn't ask for it, because it reaches every message, and because Google Play Protect blocks apps installed from a file that have it. Build 64 had it and was blocked. Build 65 and later don't.
 
-"Stop" alone still pauses Molly herself. "Pause" alone pauses the music only if Molly can tell that music is playing.
+"Stop" alone still pauses Molly herself. "Pause" alone pauses the music only if something is playing.
 
 ### Calls
 
@@ -52,16 +52,13 @@ She also does nothing if hands-free goes off or another app takes the microphone
 | Phone | To notice that the phone is ringing, and to answer or decline | When you turn on a call option |
 | Call log | Android gives the caller's number only to apps with this. Molly doesn't read your past calls | When you turn on "Say who is calling". You can refuse. Android gives it without asking to the digital assistant app, and takes it back if you pick another one |
 | Contacts | To turn the number into a name | When you turn on "Say who is calling". You can refuse |
-| Notification access | The only way Android lets an app see what is playing | You turn it on yourself in Android's settings |
-
-Notification access is powerful. An app that has it can read and dismiss all notifications, including messages and sign-in codes. Molly's code ignores them, and asks Android not to send her any.
 
 ## Privacy
 
 - Sound is checked on the phone a tenth of a second at a time and then dropped. It is not stored or sent.
 - After "Hey Molly", your request goes to the phone's speech service, as when you press the mic. It stays on the phone unless you allowed the online service in Settings.
 - Who called is not written to Activity, the chat or the log, and is not synced. The name is handed to the phone's speech engine to be spoken. Molly picks a voice stored on the phone when there is one.
-- Music commands and replies are ordinary chat messages. Replies can contain song names, and your chats sync to your own paired laptop. Song names are not put in Activity or the log.
+- Music commands and replies are ordinary chat messages, which sync to your own paired laptop. They can contain the song you asked for. It is not put in Activity or the log.
 
 ## What it can't do
 
@@ -75,7 +72,7 @@ Notification access is powerful. An app that has it can read and dismiss all not
 - **She doesn't listen during calls, while paused, or while she hears, answers or speaks.** You can't interrupt her with "Hey Molly".
 - **She can be woken by mistake**, for example by a TV. Settings counts how often she woke and how often nobody spoke after.
 - **She can't tell voices apart.** Anyone near the phone can say "Hey Molly", "Molly answer" or "Molly decline".
-- **Songs:** what plays depends on your Spotify plan. Android doesn't let her open Spotify while she isn't on screen. If several apps play at once and none is Spotify, she changes nothing and says so.
+- **Songs:** what plays depends on your Spotify plan. Android doesn't let her open Spotify while she isn't on screen. If several apps play at once, Android chooses which one gets "pause" or "next".
 - **Calls:** Android has no way to decline only a ringing call. If you answer by hand in the same moment that Molly declines, the call could end. She checks the call and the ringtone right before. On the emulator, in six tries, that check could still pass for up to 0.07 seconds after the call was answered. It may be longer on a real phone. Don't reach for the answer button just as she is about to decline: say "Molly cancel" or answer early.
 - **Two SIMs:** if a second number rings at the same time, she leaves both alone.
 
@@ -117,9 +114,8 @@ The phrase listener was a stand-in: a test signal instead of a voice. So nothing
 | Without contacts or call log permission | "An unknown number" |
 | Without phone permission | Silent, left ringing |
 | Names and numbers in the log or Molly's database | None found |
-| Music without access | Play, pause and volume worked. Skip was asked for, and she said she couldn't see the result |
-| Music with access | Play, pause, next, previous, search and "what's playing" worked with a made-up player |
-| Two players at once | She changed nothing and said so |
+| Music (the version in build 65) | Play, pause, next and volume worked with a made-up player. She says she can't see which song is playing |
+| Updating from Molly's first version (0.1) to this one | Installed over it, and a task added before was still there |
 | "Play ... on Spotify" | "Spotify isn't installed". Spotify itself is **not tested** |
 | Bluetooth, two SIMs, hidden number, internet calls, battery | **Not tested** |
 

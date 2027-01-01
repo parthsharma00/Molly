@@ -11,7 +11,7 @@ class MediaTest {
         val wrong = said.associateWith { mediaCommand(it, playing) }.filterValues { it != expected }
         assertTrue("Expected $expected, got $wrong", wrong.isEmpty())
     }
-    private fun song(query: String, vararg said: String, onSpotify: Boolean = false) = check(Search(query, onSpotify), *said)
+    private fun song(query: String, vararg said: String) = check(Search(query), *said)
 
     @Test fun buttons() {
         check(Play, "play", "Play music.", "play some music", "play the music please", "resume the music", "continue playing", "unpause the music", "hey Molly, play music", "play something on Spotify", "play Spotify")
@@ -54,7 +54,7 @@ class MediaTest {
     @Test fun songs() {
         song("Blinding Lights", "play Blinding Lights", "Play Blinding Lights.", "hey Molly, can you play Blinding Lights please?", "play the song Blinding Lights", "play \"Blinding Lights\"")
         song("Blinding Lights by The Weeknd", "play Blinding Lights by The Weeknd")
-        song("Blinding Lights", "play Blinding Lights on Spotify", "play Blinding Lights on spotify please", onSpotify = true)
+        song("Blinding Lights", "play Blinding Lights on Spotify", "play Blinding Lights on spotify please")
         song("some jazz", "play some jazz", "play me some jazz", "play some jazz for me")
         song("As It Was by Harry Styles", "play As It Was by Harry Styles")
         song("With or Without You", "play With or Without You")
@@ -69,7 +69,7 @@ class MediaTest {
         song("song 2 by Blur", "play song 2 by Blur")
         song("my workout playlist", "play my workout playlist")
         song("Tum Hi Ho", "play Tum Hi Ho")
-        song("chess", "play chess on Spotify", onSpotify = true)
+        song("chess", "play chess on Spotify")
     }
 
     @Test fun ordinaryTalkIsNotMusic() = check(null,
@@ -91,12 +91,10 @@ class MediaTest {
             for (playing in listOf(true, false)) check(null, text, playing = playing)
     }
 
-    @Test fun theRightSong() {
-        assertTrue(looksLike("Blinding Lights by The Weeknd", "Blinding Lights", "The Weeknd"))
-        assertTrue(looksLike("the weeknd", "Starboy", "The Weeknd"))
-        assertTrue(looksLike("songs by Drake", "One Dance", "Drake"))
-        assertFalse(looksLike("Blinding Lights by The Weeknd", "Starboy", "The Weeknd"))
-        assertFalse(looksLike("Blinding Lights", "The Hills", "Someone"))
-        assertFalse(looksLike("songs by Drake", "Hello", "Adele"))
+    /** Play Protect blocks an app installed from a file if it asks for any of these. */
+    @Test fun nothingThatPlayProtectBlocks() {
+        val manifest = java.io.File(System.getProperty("shared")!!, "../android/app/src/main/AndroidManifest.xml").readText()
+        assertTrue("app.molly" in manifest || "MollyApp" in manifest)
+        for (asked in listOf("BIND_NOTIFICATION_LISTENER_SERVICE", "BIND_ACCESSIBILITY_SERVICE", "READ_SMS", "RECEIVE_SMS")) assertFalse(asked, asked in manifest)
     }
 }

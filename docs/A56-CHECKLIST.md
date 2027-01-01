@@ -1,6 +1,8 @@
 # Galaxy A56 checklist
 
-**Status: every check here is PENDING.** The owner says the phone is paired with the laptop, but no check on a real Galaxy A56 has been recorded. Written on 2 January 2027 for phone app **build 64**.
+**Status: every check here is PENDING.** The owner says the phone is paired with the laptop, and no check below has been recorded as passed. Written on 2 January 2027 for phone app **build 65**.
+
+**First finding on a real phone, 2 January 2027:** Google Play Protect blocked build 64 when it was opened from My Files ("App blocked to protect your device"). Build 64 asked for notification access. Build 65 doesn't. Whether Play Protect accepts build 65 is PENDING.
 
 Write down what happened, not just yes or no. If something goes wrong, copy the exact words on the screen, or take a picture of it. Leave out private messages and callers' names.
 
@@ -8,13 +10,13 @@ Write down what happened, not just yes or no. If something goes wrong, copy the 
 
 An emulator is a pretend phone on a computer. **None of this counts as a check on the A56.** PENDING in the tables below always means the real phone.
 
-The emulator ran test builds on Android 16. Build 64 is made from the same app code as the last of them, but the build 64 file itself has not been run on an emulator.
+The emulator ran test builds on Android 16. Build 65 is made from the same app code as the last of them, but the build 65 file itself has not been run on an emulator.
 
 | Part | Seen on the emulator | Never checked anywhere |
 |---|---|---|
-| A | An older build updating to a newer one, with one more tap in Android's window (A4, A5) | Samsung, Auto Blocker and Play Protect messages (A6) |
+| A | Installing over the first version, with its task kept (A4, A5) | Samsung, Auto Blocker and Play Protect messages (A6) |
 | B | Corrections, a reminder with the app closed, typed commands in aeroplane mode, Pause (B1, B3, B6) | Real speech, a whole night, the side button, smoothness (B2, B4, B7, B8, and speech in B5) |
-| C | The microphone opening and closing, the "Hey Molly" switch staying off, music commands with a made-up player (C1, C2, C3, C5) | A real voice, Spotify, the "restricted settings" step (C4, C6, C7) |
+| C | The microphone opening and closing, the "Hey Molly" switch staying off, music commands with a made-up player (C1, C2, C3, C4) | A real voice, Spotify (C5, C6) |
 | D | A contact, an unknown number, answering by hand, a second call, vibrate, Do Not Disturb, and no names stored (D1, D3, D4, D6, D7, D11) | Loudness over a ringtone, a real locked phone, hidden numbers, WhatsApp, two SIMs, a long wait (D2, D5, D8, D9, D10) |
 | E | Syncing with a test laptop app, a question waiting for the laptop, the model's speed (E1, E2, E4) | Real Wi-Fi, Tailscale, battery and heat (E3, E5) |
 | F | One tap with and without Android's question, a cut download, Cancel, saying no (F1 to F4, F6) | Auto Blocker (F5) |
@@ -30,20 +32,22 @@ The details are in [PROGRESS.md](PROGRESS.md) and [HANDS-FREE.md](HANDS-FREE.md#
 - Note these from the phone's **Settings > About phone > Software information**: Android version, One UI version.
 - For part D you need someone who can ring you.
 
-**Which build do I have?** Both versions call themselves 0.2. In Molly on the phone, open **Settings** (top right) and scroll down. If there is an **Incoming calls** section, you have build 64. If not, you have an older one.
+**Which build do I have?** Both versions call themselves 0.2. In Molly on the phone, open **Settings** (top right) and scroll down. If there is an **Incoming calls** section, you have build 65. If not, you have an older one. A green icon also means an older one, without the **Update** button.
 
-## Part A: get build 64 (5 minutes)
+## Part A: get build 65 (5 minutes)
+
+This goes by hand one more time, because versions with the green icon can't update themselves. **Don't uninstall Molly first**, because that deletes her data on the phone.
 
 | # | Do this | It should | Result |
 |---|---|---|---|
-| A1 | In Molly on the phone, add a task: "add task A56 check tomorrow at 5pm" | Show the task in Tasks, and on the laptop within a few seconds | PENDING |
-| A2 | Tap **Update** in the bar at the top | Show a bar that fills while it fetches about 56 MB | PENDING |
-| A3 | If Android mentions unknown apps, turn on **Allow from this source** for Molly, go back, and tap **Update** again | Carry on | PENDING |
-| A4 | Android asks whether to update the app. Tap **Update** | Install. This question is expected this time, because the old app does the installing | PENDING |
-| A5 | Open Molly | Show the task from A1, your chats, and the laptop as connected. **Settings** now has **Incoming calls** | PENDING |
-| A6 | Write down any message from Samsung, Auto Blocker or Play Protect | There may be none | PENDING |
+| A1 | Note one task you can see in Molly on the phone | | PENDING |
+| A2 | Delete the old `molly-phone.apk` from the phone. Copy the new one from the `updates` folder on the laptop | Be about 56 MB, with a new date | PENDING |
+| A3 | Open it in **My Files**. If Android mentions unknown apps, allow it for My Files | Ask whether to update Molly, not show "App blocked" | PENDING |
+| A4 | Tap **Update** | Install over the Molly you have | PENDING |
+| A5 | Open Molly | Show the task from A1, your chats, the laptop as connected, and a blue and rose icon. **Settings** now has **Incoming calls** | PENDING |
+| A6 | Write down any message from Samsung, Auto Blocker or Play Protect. If it is blocked again, press **Got it** and leave Play Protect on | There may be none | PENDING |
 
-If Auto Blocker stops it, whether to change that setting is your decision. Don't uninstall Molly to get around a problem, because that deletes her data on the phone.
+If Auto Blocker stops it, whether to change that setting is your decision.
 
 No "Molly is updated" notification is expected this time. It comes with later updates.
 
@@ -67,10 +71,9 @@ No "Molly is updated" notification is expected this time. It comes with later up
 | C1 | **Settings > Hands-free > Test the microphone for ten seconds**, and speak | Move the bar and name this phone | PENDING |
 | C2 | Turn on **Listen for Hey Molly** | Say "This build of Molly doesn't contain the wake phrase listener", and stay off | PENDING |
 | C3 | Start a song in Spotify. In Molly, type "pause the music", "play", "next song", "volume to 30 percent" | Do each one, and say what she could see | PENDING |
-| C4 | **Settings > Music > Open notification access settings**. Read the warning first, because this access is powerful. Turn it on if you agree | Show **Music access is on** when you come back. Android may first need **Allow restricted settings** in Molly's App info | PENDING |
-| C5 | Type "what's playing" | Name the song | PENDING |
-| C6 | Type "play Blinding Lights by The Weeknd on Spotify", with Spotify closed, then paused, then playing | Play it. Note which Spotify plan you have and whether it was the right song | PENDING |
-| C7 | Say the same with the mic, and from the side button | Play it, and finish her spoken reply | PENDING |
+| C4 | Type "what's playing" | Say that something is playing, but that she can't see which song | PENDING |
+| C5 | Type "play Blinding Lights by The Weeknd on Spotify", with Spotify closed, then paused, then playing | Play it. Note which Spotify plan you have and whether it was the right song | PENDING |
+| C6 | Say the same with the mic, and from the side button | Play it, and finish her spoken reply | PENDING |
 
 ## Part D: calls (10 minutes, with a helper)
 
@@ -102,7 +105,7 @@ Leave **Answer or decline by voice** off. It can't work until "Hey Molly" is in 
 | E4 | Optional: download **Gemma 4 E2B** in Settings (about 2.5 GB, on Wi-Fi), then press **Test speed** | Give a result. Keep it | PENDING |
 | E5 | Chat with that model on and off for ten minutes | Note the battery before and after, and whether the phone gets hot | PENDING |
 
-## Part F: one-tap updates (waits for a build after 64)
+## Part F: one-tap updates (waits for a build after 65)
 
 These can't be done yet, because they need a newer build on the laptop.
 

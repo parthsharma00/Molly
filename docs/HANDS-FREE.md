@@ -157,6 +157,6 @@ The phrase listener was a stand-in: a test signal instead of a voice. So nothing
 | "Play ... on Spotify" | "Spotify isn't installed". Spotify itself is **not tested** |
 | Bluetooth, two SIMs, hidden number, internet calls, battery | **Not tested** |
 
-**GALAXY A56 RESULTS: TO FILL**
+**Galaxy A56:** not tried yet.
 
-**HEADSET RESULTS: TO FILL**
+**Headset:** not tried yet.

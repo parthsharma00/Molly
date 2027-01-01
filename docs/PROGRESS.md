@@ -1,6 +1,6 @@
 # Progress
 
-Where the work stands, for picking it up again. Updated 1 January 2027.
+Where the work stands, for picking it up again. Updated 2 January 2027.
 
 ## Finished, and how each part was checked
 
@@ -44,6 +44,12 @@ The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 
 **Not explained:** once, approving in Android's window did nothing. Approving a second time worked, and it did not happen again.
 
 **Not tested:** a real block by the phone (only simulated), real storage failures, Android 12 to 15, and any real phone.
+
+### Hands-free on the phone
+
+- Built: an opt-in listening service with a notification and **Turn off**, a microphone choice and meter, music commands, and saying who is calling. Unit tests cover the rules.
+- Not built: recognising "Hey Molly" itself. Voice answering of calls needs it too. The likely engine is sherpa-onnx, which is free and runs on the phone. Its English phrase model has no clear licence, so it must stay out of this public repository.
+- What was checked, and what needs the A56 and a headset, is in [HANDS-FREE.md](HANDS-FREE.md).
 
 ## Next
 

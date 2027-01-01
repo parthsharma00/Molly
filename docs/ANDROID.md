@@ -10,6 +10,7 @@ This guide is for someone who has never installed an app from a file. It is writ
 - Can run a small language model on the phone, if you download one.
 - Can sync with Molly on your Windows computer, and hand it questions.
 - Claude Code runs on Windows. The phone passes those requests to it. If Windows is away, the chat says it is waiting, and sends the request once.
+- Can control music, and say who is calling, if you turn that on. See [hands-free](HANDS-FREE.md).
 
 It has no accounts and uses no paid services. The phone does not read email, your calendar, eDimension, MyPortal or Meta Ads itself. When it is paired, it passes those questions to Molly on Windows, which answers from what is [connected there](CONNECT.md). Telegram is not built yet, and Molly says so.
 
@@ -76,7 +77,7 @@ Menu names can differ between One UI versions.
 1. **Settings > Apps > Choose default apps > Digital assistant app**, then choose **Molly**. The button in Molly's settings, **Choose the digital assistant app**, opens a related screen.
 2. **Settings > Advanced features > Side button > Long press > Digital assistant**.
 
-Now a long press opens Molly's small panel and starts listening. There is no wake word.
+Now a long press opens Molly's small panel and starts listening. Listening for "Hey Molly" is separate, off by default and not ready yet: see [hands-free](HANDS-FREE.md).
 
 If this does not work, use the ordinary Molly app icon and press the microphone. Everything else is the same.
 

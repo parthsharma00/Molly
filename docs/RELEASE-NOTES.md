@@ -19,10 +19,11 @@ Synergy is now Molly: a private assistant for Windows and Android that runs on y
 - A guide in both apps, with examples to try
 - Updates: the laptop from GitHub, the phone from the laptop, always after you agree
 - Phone updates normally need one tap on **Update**, and carry on after a lost connection. Android or Samsung may still ask. The first update from build 44 or older asks once more
+- On the phone: music commands, and saying who is calling. Both are new and not tried on a real phone
 
 **Gone from Synergy**
 
-- Wake word, Gemini, Google speech recognition, Spotify and YouTube
+- Its wake word, Gemini, Google speech recognition, and the Spotify and YouTube agents
 
 **Before this is released as stable**
 

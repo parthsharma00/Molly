@@ -11,6 +11,7 @@ Every picture here uses made-up data.
 - **[Connect school, your calendar, ads and Claude Code](docs/CONNECT.md)**
 - **[Install the phone app](docs/ANDROID.md)**, including what still needs checking on the real phone
 - **[Connect the phone and the laptop](docs/SYNC.md)**, at home and away
+- **[Music, calls and hands-free on the phone](docs/HANDS-FREE.md)**, still being built
 
 ## Start
 
@@ -275,7 +276,7 @@ Molly is the successor to Synergy, whose code and history are kept in [`legacy/s
 - Silent mode and speech rate
 - The plug-in shape of its agents
 
-Left out: the wake word, Gemini, Google speech recognition (it sends audio online), and Spotify and YouTube.
+Left out: Synergy's wake word, Gemini, Google speech recognition (it sends audio online), and its Spotify and YouTube agents.
 
 ## Limitations
 

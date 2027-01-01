@@ -33,7 +33,7 @@ fun SettingsScreen(app: MollyApp, say: (String) -> Unit, onPair: (Pairing) -> Un
         HorizontalDivider()
         CallSettings(app)
         HorizontalDivider()
-        MediaSettings(app)
+        MediaSettings()
         HorizontalDivider()
         ModelSettings(app, say)
         HorizontalDivider()

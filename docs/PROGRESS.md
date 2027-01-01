@@ -48,6 +48,7 @@ The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 
 ### Hands-free on the phone
 
 - Built: an opt-in listening service with a notification and **Turn off**, a microphone choice and meter, music commands, and saying who is calling. Unit tests cover the rules.
+- Taken out in build 65: seeing which song is playing. It needed notification access, and Play Protect blocked build 64 on a real phone because of it.
 - Not built: recognising "Hey Molly" itself. Voice answering of calls needs it too. The likely engine is sherpa-onnx, which is free and runs on the phone. Its English phrase model has no clear licence, so it must stay out of this public repository.
 - What was checked, and what needs the A56 and a headset, is in [HANDS-FREE.md](HANDS-FREE.md).
 

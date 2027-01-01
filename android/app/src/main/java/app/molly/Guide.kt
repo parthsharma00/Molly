@@ -20,7 +20,7 @@ private val SAY = listOf(
     "Your day and tasks" to listOf("what's on today", "add task finish lab report by Friday 5pm", "mark lab report as done", "list my tasks"),
     "Reminders" to listOf("remind me to call mum tomorrow at 7pm", "remind me every weekday at 9am to check email", "list reminders"),
     "Things to remember" to listOf("remember that my studio group meets on Tuesdays", "what do you remember"),
-    "Music on this phone" to listOf("pause the music", "next song", "what's playing", "set the volume to 30 percent", "play Blinding Lights on Spotify"),
+    "Music on this phone" to listOf("pause the music", "next song", "set the volume to 30 percent", "play Blinding Lights on Spotify"),
     "Answered by your laptop" to listOf("what's due this week", "how are my ads doing"))
 
 private fun greeting(hour: Int) = when (hour) { in 4..11 -> "Good morning"; in 12..17 -> "Good afternoon"; else -> "Good evening" }

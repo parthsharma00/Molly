@@ -36,6 +36,8 @@ The file you need is `app-arm64-v8a-release.apk`. On the computer that builds Mo
 
 Samsung's **Auto Blocker** may stop the install. It is under **Settings > Security and privacy > Auto Blocker**. It protects the phone, so turning it off is your decision. If you do turn it off, turn it back on after installing. It may also stop an update from your laptop. Molly then tells you, and leaves the setting to you.
 
+Google **Play Protect** may also check the app. Build 64 was blocked on a real phone with "App blocked to protect your device", because it asked for notification access. Build 65 no longer does. If a later build is blocked, press **Got it**, leave Play Protect on, and report the words on the screen.
+
 ### Way 2: install over USB with adb
 
 Use this if Way 1 does not work, or for updates from the computer.

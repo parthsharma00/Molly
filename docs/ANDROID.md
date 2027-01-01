@@ -158,7 +158,7 @@ Do not run `connectedDebugAndroidTest` on a phone or emulator you care about. It
 
 These are **emulator** results. None of them is a phone result.
 
-- The unit tests (9) and the on-device tests (11) passed.
+- The on-device tests (36) passed. The unit tests (91) also pass, and run on the computer.
 - In aeroplane mode: "Add a task", then the details, "Actually, Friday", "call it Physics lab report" and "I've finished it" all changed one task.
 - With the phone not paired, the reported Claude conversation got three different, honest answers.
 - A question Molly had asked was still waiting after the app was force stopped and opened again.
@@ -174,7 +174,7 @@ Updates through Android's install sessions:
 
 ### Never checked on a real phone
 
-- Anything at all on a Galaxy A56.
+- Anything on a Galaxy A56. The owner says it is paired, but no check on it has been recorded.
 - Speech input with real speech. The only thing tested is the message for a missing offline pack.
 - Speed, memory, heat and battery.
 - The side button.
@@ -184,27 +184,4 @@ Updates through Android's install sessions:
 
 ## Checklist for your A56
 
-1. Install the APK. Note whether Auto Blocker stopped it. If you turned it off, turn it back on.
-2. Open Molly and allow notifications. Type "add task test the phone tomorrow at 5pm", then "actually friday". One task should move.
-3. Download Gemma 4 E2B. In settings, press **Test speed** and keep the result.
-4. Chat with the model on and off for ten minutes. Note the battery before and after, and whether the phone gets hot.
-5. Say "remind me in 5 minutes to stretch", close the app from the recent apps list, and wait.
-6. Set a reminder for tomorrow morning. Leave the phone alone overnight and check that it arrives on time.
-7. Set up the side button and try it, both unlocked and locked.
-8. Turn on aeroplane mode. Press the microphone and speak a command. Note what happens.
-9. Pair with Windows on home Wi-Fi. Add a task on each device and watch it cross.
-10. Turn Wi-Fi off, turn Tailscale on, and check that sync still works.
-11. With Windows closed, ask "show my claude code sessions". It should say it is waiting. Open Windows and check the answer arrives once.
-
-### Updating on your A56
-
-Pair with Windows first. Add a task you will recognise, so you can see that your data stays. Note your build number, Android version and One UI version.
-
-1. From build 44 or older, press **Update**. Android should ask once more, because the old app does the installing. Tap **Update**.
-2. Have a newer build put on the laptop. Press **Update**. If Molly asks for **Allow from this source**, turn it on, go back, and press **Update** again.
-3. Note what happens: no question, a question from Android, or a block. Note the exact words if there is a window.
-4. Molly should close, and a notification should say "Molly is updated". Open her and check the task, the pairing and any downloaded model.
-5. With the next build, turn Wi-Fi off halfway through the download. Molly should say the connection was lost. Turn Wi-Fi on and press **Update**. It should carry on, not start again.
-6. Press **Cancel** during a download. The Molly you have should keep working, and **Update** should still be offered.
-7. If Android asks, say no once. Molly should say nothing changed.
-8. If you normally keep Auto Blocker on, try an update with it on, and note whether it is stopped. Changing it is your decision.
+The steps are in one place now: [the Galaxy A56 checklist](A56-CHECKLIST.md). It also shows what was only seen on the emulator. Every check on the phone is still pending.

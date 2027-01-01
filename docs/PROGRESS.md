@@ -2,6 +2,8 @@
 
 Where the work stands, for picking it up again. Updated 2 January 2027.
 
+**Published:** version 0.2.0 on GitHub `main`, 2 January 2027, with phone app build 64 offered by the laptop. There is no GitHub release.
+
 ## Finished, and how each part was checked
 
 | Part | Automated tests | Real Windows app | Android emulator | Real accounts or people |
@@ -18,7 +20,7 @@ Where the work stands, for picking it up again. Updated 2 January 2027.
 | Sync between Windows and phone | Yes | Yes | Yes | No real phone |
 | New look, ribbon and guide | Yes | Pictures of every page, not a visible window | Yes | No real phone |
 | Laptop updates | Yes | A throwaway copy updated and restarted itself | | Not from GitHub yet |
-| Phone updates: the laptop's side | Yes | Yes, before the latest changes | Fetched from a test laptop app, before the latest changes | No real phone |
+| Phone updates: the laptop's side | Yes | Its server handed the real build 64 to a stand-in phone on this computer, whole and with the right checksum | Fetched from a test laptop server | No real phone |
 | Phone updates: installing with one tap | Yes | | Yes, details below | No real phone |
 | Microphone, talk key, voices | Yes | Room noise only | Not tried | No |
 
@@ -30,7 +32,7 @@ The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 
 - A download that was cut off carries on where it stopped.
 - The laptop refuses to offer an older build, or a different one with the same number. It never sends a piece of one build as part of another. It waits for the phone to finish reading before it replaces a build. Automated tests cover these, and a download cut partway and carried on with the right SHA-256.
 - The first update from build 44 or older still uses the old way, so Android asks once more.
-- Not known until a real phone is tried: whether Samsung skips the question, and what Auto Blocker does. The steps are in [ANDROID.md](ANDROID.md).
+- Not known until a real phone is tried: whether Samsung skips the question, and what Auto Blocker does. The steps are in [the checklist](A56-CHECKLIST.md).
 
 **Seen on the emulator** (Android 16, test builds, a test laptop app; 1 January 2027):
 
@@ -49,7 +51,7 @@ The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 
 
 - Built: an opt-in listening service with a notification and **Turn off**, a microphone choice and meter, music commands, and saying who is calling. Unit tests cover the rules.
 - Not built: recognising "Hey Molly" itself. Voice answering of calls needs it too. The likely engine is sherpa-onnx, which is free and runs on the phone. Its English phrase model has no clear licence, so it must stay out of this public repository.
-- What was checked, and what needs the A56 and a headset, is in [HANDS-FREE.md](HANDS-FREE.md).
+- What was checked, and what needs the A56 and a headset, is in [HANDS-FREE.md](HANDS-FREE.md) and [the checklist](A56-CHECKLIST.md).
 
 ## Next
 
@@ -61,7 +63,7 @@ The local model (qwen3:8b) is measured with `tests/evaluate_model.py`: 28 of 28 
 
 ## Needs the owner
 
-- A Galaxy A56, for the checklist in [ANDROID.md](ANDROID.md).
+- A Galaxy A56, for [the checklist](A56-CHECKLIST.md). Every check on it is pending.
 - Sign-ins: eDimension link, school email in Outlook (classic), Google Calendar, Meta ads.
 - The website's platform, and the sales spreadsheet.
 - Speaking a few test phrases in Settings > Microphone, and holding Fn in Find my key.

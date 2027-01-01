@@ -215,10 +215,10 @@ class Link:
                     self.store.changed.wait(min(left, 5))
             return 200, {"changed": self.store.last_seq() > since, **self._about()}
         if path == "/app":  # the phone's own update, a piece at a time
-            about = self.app.about()
-            if not about or about["sha256"] != body["sha256"]:
-                return 410, {"error": "That update was replaced by a newer one. Try again."}
-            return 200, {"data": self.app.piece(int(body["offset"]))}
+            data = self.app.piece(body["sha256"], int(body["offset"]))
+            if data is None:
+                return 410, {"error": "That update isn't on Windows any more. If there is a newer one, press Update again."}
+            return 200, {"data": data}
         return 404, {"error": "Unknown request"}
 
     def _about(self) -> dict[str, Any]:

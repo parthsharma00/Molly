@@ -42,7 +42,7 @@ The ribbon under Molly's name shows what she is doing. Rose means she is hearing
 
 ### Updates
 
-Molly looks for a new version on GitHub once a day. When there is one, **Update Molly** appears above Settings. It lists what's new, and nothing is installed until you press **Update and restart**. If the new version can't start on your computer, she goes back to the old one. You can check by hand, or turn the daily check off, in **Settings > General**. The phone app gets its updates from this laptop: see [updates](docs/UPDATES.md).
+Molly looks for a new version on GitHub once a day. When there is one, **Update Molly** appears above Settings. It lists what's new, and nothing is installed until you press **Update and restart**. If the new version can't start on your computer, she goes back to the old one. You can check by hand, or turn the daily check off, in **Settings > General**. The phone app gets its updates from this laptop, normally with one tap on **Update** in the phone app: see [updates](docs/UPDATES.md).
 
 ## Use
 

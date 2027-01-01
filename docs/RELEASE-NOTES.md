@@ -18,6 +18,7 @@ Synergy is now Molly: a private assistant for Windows and Android that runs on y
 - A new look for both apps, with a ribbon that shows when Molly hears, thinks and speaks
 - A guide in both apps, with examples to try
 - Updates: the laptop from GitHub, the phone from the laptop, always after you agree
+- Phone updates normally need one tap on **Update**, and carry on after a lost connection. Android or Samsung may still ask. The first update from build 44 or older asks once more
 
 **Gone from Synergy**
 

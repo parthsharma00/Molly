@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -121,10 +122,20 @@ class PhoneUpdate:
             pass
         return None
 
-    def piece(self, offset: int) -> str:
-        with open(self.folder / "molly-phone.apk", "rb") as file:
-            file.seek(max(0, offset))
-            return base64.b64encode(file.read(PIECE)).decode()
+    def piece(self, sha256: str, offset: int) -> str | None:
+        """Part of that exact build, or None if it isn't the one on offer. Never part of another build."""
+        about = self.about()
+        if not about or about["sha256"] != sha256:
+            return None
+        if not 0 <= offset < about["size"]:
+            raise ValueError(f"the phone app has no byte {offset}")
+        try:
+            with open(self.folder / "molly-phone.apk", "rb") as file:
+                file.seek(offset)
+                data = file.read(PIECE)
+        except OSError:  # it is being replaced right now
+            return None
+        return base64.b64encode(data).decode() if self.about() == about else None
 
     def offer(self, build: Path) -> dict[str, Any]:
         """Put a finished Android build where the phone can fetch it."""
@@ -136,14 +147,36 @@ class PhoneUpdate:
         with open(new, "rb") as file:
             digest = hashlib.file_digest(file, "sha256").hexdigest()
         about = {"code": part["versionCode"], "version": part["versionName"], "size": new.stat().st_size, "sha256": digest}
-        (self.folder / "molly-phone.json").unlink(missing_ok=True)  # so the old description never goes with the new file
-        new.replace(self.folder / "molly-phone.apk")
-        (self.folder / "molly-phone.json").write_text(json.dumps(about, indent=2), encoding="utf-8")
+        if old := self.about():
+            problem = ""
+            if about["code"] < old["code"]:
+                problem = f"The phone is already offered build {old['code']}, which is newer than build {about['code']}. Nothing was changed."
+            elif about["code"] == old["code"] and digest != old["sha256"]:
+                problem = f"The phone is already offered a different build {old['code']}. Commit your changes, so the number goes up, and build again."
+            if problem:
+                new.unlink()
+                raise UpdateProblem(problem)
+        described = self.folder / "molly-phone.json"
+        described.unlink(missing_ok=True)  # so the old description never goes with the new file
+        for left in range(50, -1, -1):  # Windows won't replace a file while the phone is reading a piece of it
+            try:
+                new.replace(self.folder / "molly-phone.apk")
+                break
+            except PermissionError as exc:
+                if not left:
+                    if old:
+                        described.write_text(json.dumps(old, indent=2), encoding="utf-8")
+                    raise UpdateProblem("The phone app is in use, so it couldn't be replaced. Try again in a minute.") from exc
+                time.sleep(0.1)
+        described.write_text(json.dumps(about, indent=2), encoding="utf-8")
         return about
 
 
 if __name__ == "__main__":
     if len(sys.argv) != 3 or sys.argv[1] != "--phone":
         sys.exit("Usage: python -m molly.update --phone <folder with the release build>")
-    offered = PhoneUpdate().offer(Path(sys.argv[2]))
+    try:
+        offered = PhoneUpdate().offer(Path(sys.argv[2]))
+    except UpdateProblem as exc:
+        sys.exit(str(exc))
     print(f"The phone will be offered version {offered['version']} (build {offered['code']}).")

@@ -65,7 +65,7 @@ def make(tmp_path):
 
     def build(*steps, start=True):
         store = Store(tmp_path / "m.db")
-        a = Assistant(store, Config(), lambda *e: a_events.append(e), FakeVoice(), FakeModel(*steps))
+        a = Assistant(store, Config(quiet_from="", quiet_to=""), lambda *e: a_events.append(e), FakeVoice(), FakeModel(*steps))
         a.events = a_events = []
         if start:
             a.start()

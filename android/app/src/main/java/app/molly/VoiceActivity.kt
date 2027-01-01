@@ -40,6 +40,9 @@ class VoiceActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); begin() }
 
+    /** Closing the panel closes the microphone. A reply being spoken goes on. */
+    override fun onStop() { super.onStop(); if (isFinishing) app.voice.cancel() }
+
     private fun begin() {
         since.value = nowIso()
         if (app.control.paused.value) app.voice.state.value = Voice.State()

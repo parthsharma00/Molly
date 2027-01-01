@@ -10,10 +10,22 @@
          lets Android skip its own question when its rules allow. It covers updates only, never other apps. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- Hands-free listening, off until the user switches it on. Android shows a notification all the while. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- Calls (Calls.kt): say who is calling, and answer or decline by voice. Asked for only when switched on in Settings. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <!-- End of calls -->
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <package android:name="com.spotify.music" /> <!-- Music (Media.kt): to see whether Spotify is installed -->
     </queries>
 
     <application
@@ -49,6 +61,13 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".HandsFreeReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".HandsFreeService" android:exported="false" android:foregroundServiceType="microphone" />
         <service android:name=".MollyInteractionService" android:exported="true" android:permission="android.permission.BIND_VOICE_INTERACTION">
             <intent-filter><action android:name="android.service.voice.VoiceInteractionService" /></intent-filter>
             <meta-data android:name="android.voice_interaction" android:resource="@xml/interaction_service" />
@@ -71,5 +90,17 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <!-- Calls (Calls.kt). Exported because the sender may be the phone process. Only Android itself can send this message. -->
+        <receiver android:name=".CallReceiver" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.PHONE_STATE" /></intent-filter>
+        </receiver>
+        <!-- End of calls -->
+        <!-- Music (Media.kt). Android lists what is playing only for a notification listener that the user has turned on.
+             Molly's ignores notifications, and the filter asks Android not to send her any kind of them. -->
+        <service android:name=".MediaAccess" android:label="Molly music access" android:exported="false" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|ongoing|silent" />
+        </service>
+        <!-- End of music -->
     </application>
 </manifest>

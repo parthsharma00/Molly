@@ -5,10 +5,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -19,7 +22,8 @@ import java.util.Locale
  * available, else to this phone's own model, else they wait for Windows, and the chat says which.
  */
 class Assistant(private val store: Store, private val control: Control, private val actions: Actions, private val link: Link,
-                private val llm: Llm, private val voice: Voice, private val main: CoroutineScope, private val afterChange: () -> Unit) {
+                private val llm: Llm, private val voice: Voice, private val media: Media, private val main: CoroutineScope,
+                private val leaveCall: () -> Unit, private val afterChange: () -> Unit) {
     /** The reply being written on this phone, or null. */
     val writing = MutableStateFlow<String?>(null)
     val conversation = MutableStateFlow(store.latestConversation() ?: newId())
@@ -56,6 +60,7 @@ class Assistant(private val store: Store, private val control: Control, private 
     }
 
     private suspend fun handle(chat: String, messageId: String, text: String, source: String, token: Control.Token) {
+        if (music(chat, text, source, token)) return
         val state = stateOf(chat, messageId)
         val u = understand(text, state, link.state.value.paired)
         val calls = mutableListOf<Call>()
@@ -81,6 +86,21 @@ class Assistant(private val store: Store, private val control: Control, private 
             store.setMeta("state:$chat", state.dump())
             store.setMeta("turn:$messageId", JSONObject().put("topic", state.topic).put("resolved", u.text).toString())
         }
+    }
+
+    /**
+     * Music on this phone, unless [text] may answer something Molly asked. Not one of the [actions], because those go in the
+     * activity list with their result. Stop ends the wait for the result, and then nothing is said.
+     */
+    private suspend fun music(chat: String, text: String, source: String, token: Control.Token): Boolean {
+        val asked = ConversationState.load(store.meta("state:$chat"))
+        if (asked.pendingAction != null || asked.question != null) return false
+        val speaking = voice.state.value.speaking  // Android may count her voice as music
+        val command = mediaCommand(text, !speaking && media.playing) ?: return false
+        if (speaking) { withContext(Dispatchers.Main) { voice.hush() }; delay(300) }
+        token.check()
+        reply(chat, runInterruptible(Dispatchers.IO) { media.run(command) }, source, token)
+        return true
     }
 
     /** What the conversation is about, kept on this phone only, so a restart changes nothing. */
@@ -252,6 +272,7 @@ class Assistant(private val store: Store, private val control: Control, private 
     /** End this answer. New requests still work. */
     fun interrupt() {
         control.interrupt()
+        leaveCall()
         work.coroutineContext.cancelChildren()
         main.launch { voice.hush(); voice.cancel() }
     }
@@ -259,6 +280,7 @@ class Assistant(private val store: Store, private val control: Control, private 
     /** Halt everything until Resume, including questions Windows hasn't finished. */
     fun pause() {
         control.pause()
+        leaveCall()
         work.coroutineContext.cancelChildren()
         main.launch { voice.hush(); voice.cancel() }
         store.jobs().filter { it["status"] == "waiting" || it["status"] == "running" }.forEach { store.update("job", it.text("id"), "status" to "cancelled") }

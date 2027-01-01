@@ -22,6 +22,10 @@ class MollyApp : Application() {
     lateinit var llm: Llm private set
     lateinit var voice: Voice private set
     lateinit var assistant: Assistant private set
+    lateinit var mics: Mics private set
+    lateinit var handsFree: HandsFree private set
+    lateinit var calls: Calls private set
+    lateinit var media: Media private set
     private var visible = 0
     val onScreen get() = visible > 0
 
@@ -34,14 +38,19 @@ class MollyApp : Application() {
         link = Link(this, store, scope, ::onSynced)
         update = AppUpdate(this, store, scope, Installer(this), link::fetchApp)
         llm = Llm(this, store, scope)
-        voice = Voice(this, store) { heard ->
+        voice = Voice(this, store, { go -> if (handsFree.holds) main.launch { handsFree.letGo(); go() } else go() }) { heard ->
             if (!assistant.submit(heard, "voice")) voice.state.value = Voice.State(problem = "Molly is paused. Press Resume first.", heard = heard)
         }
-        assistant = Assistant(store, control, actions, link, llm, voice, main, ::changed)
+        mics = Mics(this, store)
+        handsFree = HandsFree(PhoneSurroundings(this), mics, spotters(this), scope, Dispatchers.Main)
+        // A call comes first: whatever Molly was hearing or saying ends.
+        calls = Calls(this, store, scope, handsFree, say = { text, then -> voice.cancel(); voice.hush(); voice.say(text, then) }, hush = { voice.hush() })
+        media = Media(this)
+        assistant = Assistant(store, control, actions, link, llm, voice, media, main, calls::stop, ::changed)
         scope.launch { reminders.run() }
         link.schedulePeriodic()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityStarted(a: Activity) { if (visible++ == 0) { link.open(); reminders.clearNews() } }
+            override fun onActivityStarted(a: Activity) { if (visible++ == 0) { link.open(); reminders.clearNews(); handsFree.begin() } }
             override fun onActivityStopped(a: Activity) { if (--visible == 0) { link.close(); voice.cancel(); if (store.unsent() > 0) link.kick() } }
             override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
             override fun onActivityResumed(a: Activity) = Unit

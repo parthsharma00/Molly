@@ -44,7 +44,8 @@ interface Phone {
     val answer: Boolean
     /** Molly is paused or silent, or the phone is on silent, vibrate or Do Not Disturb. */
     val quiet: Boolean
-    fun name(number: String): String?
+    /** Looks in your contacts, then gives the name or null. */
+    fun name(number: String, then: (String?) -> Unit)
     fun emergency(number: String): Boolean
     /** False when Android refused. True doesn't prove that it worked. */
     fun accept(): Boolean
@@ -53,7 +54,7 @@ interface Phone {
 
 /**
  * One incoming call, from ringing to done. Anything unexpected ends in doing nothing, and the phone just keeps ringing.
- * Not safe for several threads: [Calls] gives it one. [after] runs something later.
+ * Everything here runs on one thread, the main one. [after] runs something later.
  */
 class CallFlow(private val phone: Phone, private val ears: Ears, private val say: (String, () -> Unit) -> Unit,
                private val hush: () -> Unit, private val after: (Long, () -> Unit) -> Unit) {
@@ -100,15 +101,20 @@ class CallFlow(private val phone: Phone, private val ears: Ears, private val say
         if (!still()) return stop()
         if (!phone.announce) return listen()
         go(Phase.ANNOUNCING)
-        val next = mine(::listen)
-        say("${who()} is calling.", next)
-        after(SPEECH_WAIT, next)
+        val n = number
+        val at = step
+        when {
+            n == null -> announce("An unknown number")
+            n.isBlank() || n in HIDDEN || n.none { it.isDigit() } -> announce("A private number")
+            else -> phone.name(n) { name -> if (at == step) announce(name?.takeIf { it.isNotBlank() } ?: "An unknown number") }
+        }
     }
 
-    private fun who(): String {
-        val n = number ?: return "An unknown number"
-        if (n.isBlank() || n in HIDDEN || n.none { it.isDigit() }) return "A private number"
-        return phone.name(n)?.takeIf { it.isNotBlank() } ?: "An unknown number"
+    private fun announce(who: String) {
+        if (!still()) return stop()
+        val next = mine(::listen)
+        say("$who is calling.", next)
+        after(SPEECH_WAIT, next)
     }
 
     // The phrases are never spoken by Molly, or she could hear herself.
@@ -128,12 +134,12 @@ class CallFlow(private val phone: Phone, private val ears: Ears, private val say
         go(Phase.TELLING)
         val at = step
         val started = ears.listenFor(listOf(Phrase("cancel", "Molly cancel")), CANCEL_SECONDS) { id ->
-            if (at == step && id == "cancel") { stop(); say("Cancelled.") {} }
+            if (at == step) { stop(); if (id == "cancel") say("Cancelled.") {} }  // null: hands-free was switched off, so you couldn't cancel
         }
         if (!started) return stop()
         var said = false
         say(if (accept) "Answering." else "Declining.", mine { if (!said) { said = true; after(CANCEL_WAIT, mine { act(accept) }) } })
-        after(SPEECH_WAIT, mine { if (!said) stop() })  // it wasn't said, so it isn't done
+        after(SPEECH_WAIT, mine { if (!said) stop() })  // still not said, so it isn't done
     }
 
     private fun act(accept: Boolean) {
@@ -180,7 +186,7 @@ class CallFlow(private val phone: Phone, private val ears: Ears, private val say
     }
 }
 
-/** [say] speaks and then calls back. [hush] stops that. Both are called on the main thread, and [ears] on a background one. */
+/** [say] speaks and then calls back. [hush] stops that. These and [ears] are used from the main thread. */
 class Calls(private val context: Context, private val store: Store, private val scope: CoroutineScope, private val ears: Ears,
             private val say: (String, () -> Unit) -> Unit, private val hush: () -> Unit = {}) {
     // Off without the permission, so taking it away in Android's settings is enough.
@@ -190,11 +196,7 @@ class Calls(private val context: Context, private val store: Store, private val 
         set(v) = store.setMeta("call_answer", if (v) "1" else "0")
     val listening get() = ears.on
 
-    private val lane = Dispatchers.IO.limitedParallelism(1)
-    private val flow = CallFlow(RealPhone(), object : Ears by ears {
-        override fun listenFor(phrases: List<Phrase>, seconds: Int, heard: (String?) -> Unit) = ears.listenFor(phrases, seconds) { id -> post { heard(id) } }
-    }, { text, done -> scope.launch(Dispatchers.Main) { say(text) { post(done) } } }, { scope.launch(Dispatchers.Main) { hush() } },
-        { ms, work -> scope.launch(lane) { delay(ms); work() } })
+    private val flow = CallFlow(RealPhone(), ears, say, hush, { ms, work -> scope.launch(Dispatchers.Main) { delay(ms); work() } })
 
     /** See [CallFlow.ringing]. */
     fun ringing(number: String?) = post { flow.ringing(number) }
@@ -206,7 +208,7 @@ class Calls(private val context: Context, private val store: Store, private val 
     fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     private fun on(key: String) = store.meta(key) == "1"
-    private fun post(work: () -> Unit) { scope.launch(lane) { work() } }
+    private fun post(work: () -> Unit) { scope.launch(Dispatchers.Main) { work() } }
 
     @SuppressLint("MissingPermission")  // each use allows for a refusal
     @Suppress("DEPRECATION")  // the replacements for answering and for the state of every SIM are only for the default phone app
@@ -229,9 +231,14 @@ class Calls(private val context: Context, private val store: Store, private val 
         override val quiet get() = on("stopped") || on("silent") || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
             notifications.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
 
-        override fun name(number: String) = if (!granted(Manifest.permission.READ_CONTACTS)) null else attempt {
-            context.contentResolver.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
-                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        override fun name(number: String, then: (String?) -> Unit) {
+            scope.launch {  // off the main thread, as contacts can be slow
+                val name = if (!granted(Manifest.permission.READ_CONTACTS)) null else attempt {
+                    context.contentResolver.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)),
+                        arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+                }
+                post { then(name) }
+            }
         }
 
         override fun emergency(number: String) = number.isNotBlank() && attempt { telephony.isEmergencyNumber(number) } == true

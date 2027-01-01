@@ -22,7 +22,9 @@ class CallsTest {
         var allowed = true
         var works = true
         val names = mutableMapOf("0700 1" to "Sam")
-        override fun name(number: String) = names[number]
+        var slow: (() -> Unit)? = null
+        var wait = false
+        override fun name(number: String, then: (String?) -> Unit) { val work = { then(names[number]) }; if (wait) slow = work else work() }
         override fun emergency(number: String) = number == "112"
         override fun accept() = act("accept", CallState.BUSY)
         override fun decline() = act("decline", CallState.IDLE)
@@ -231,6 +233,22 @@ class CallsTest {
         phone.announce = false; speechWorks = false
         flow.ringing("0700 1"); hear("answer"); pass(60_000)
         assertTrue(done.isEmpty())
+    }
+
+    @Test fun handsFreeSwitchedOff() {
+        flow.ringing("0700 1"); hear("answer"); hear(null); pass(60_000)
+        assertTrue(done.isEmpty())
+        flow.ended(); flow.ringing("0700 1"); hear(null); pass(60_000)
+        assertTrue(done.isEmpty())
+    }
+
+    @Test fun nameFoundTooLate() {
+        phone.wait = true
+        flow.ringing("0700 1"); phone.state = CallState.IDLE; flow.ended(); phone.slow!!(); pass(60_000)
+        assertTrue(said.isEmpty())
+        phone.state = CallState.RINGING
+        flow.ringing("0700 1"); phone.state = CallState.BUSY; phone.slow!!()
+        assertTrue(said.isEmpty())
     }
 
     @Test fun emergencyNumberIsNotOffered() {

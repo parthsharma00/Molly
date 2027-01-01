@@ -29,6 +29,8 @@ fun SettingsScreen(app: MollyApp, say: (String) -> Unit, onPair: (Pairing) -> Un
         HorizontalDivider()
         VoiceSettings(app)
         HorizontalDivider()
+        HandsFreeSettings(app)
+        HorizontalDivider()
         ModelSettings(app, say)
         HorizontalDivider()
         Heading("Privacy")
@@ -37,7 +39,7 @@ fun SettingsScreen(app: MollyApp, say: (String) -> Unit, onPair: (Pairing) -> Un
 }
 
 @Composable
-private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleMedium)
+fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleMedium)
 
 @Composable
 private fun WindowsSettings(app: MollyApp, onPair: (Pairing) -> Unit) {
@@ -156,7 +158,7 @@ private fun ModelSettings(app: MollyApp, say: (String) -> Unit) {
 }
 
 @Composable
-private fun Choices(options: List<Pair<String, String>>, chosen: String, choose: (String) -> Unit) = Column {
+fun Choices(options: List<Pair<String, String>>, chosen: String, choose: (String) -> Unit) = Column {
     for ((id, label) in options) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(chosen == id, role = Role.RadioButton) { choose(id) }, verticalAlignment = Alignment.CenterVertically) {
         RadioButton(chosen == id, null)
         Text(label, Modifier.padding(start = 12.dp))
@@ -164,7 +166,7 @@ private fun Choices(options: List<Pair<String, String>>, chosen: String, choose:
 }
 
 @Composable
-private fun Toggle(label: String, about: String, on: Boolean, set: (Boolean) -> Unit) =
+fun Toggle(label: String, about: String, on: Boolean, set: (Boolean) -> Unit) =
     Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = set), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text(label); Quiet(about) }
         Spacer(Modifier.width(12.dp))

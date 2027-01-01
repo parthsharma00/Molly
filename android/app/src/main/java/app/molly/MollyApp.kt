@@ -22,6 +22,8 @@ class MollyApp : Application() {
     lateinit var llm: Llm private set
     lateinit var voice: Voice private set
     lateinit var assistant: Assistant private set
+    lateinit var mics: Mics private set
+    lateinit var handsFree: HandsFree private set
     private var visible = 0
     val onScreen get() = visible > 0
 
@@ -38,11 +40,13 @@ class MollyApp : Application() {
             if (!assistant.submit(heard, "voice")) voice.state.value = Voice.State(problem = "Molly is paused. Press Resume first.", heard = heard)
         }
         assistant = Assistant(store, control, actions, link, llm, voice, main, ::changed)
+        mics = Mics(this, store)
+        handsFree = HandsFree(this, mics, spotters(this))
         scope.launch { reminders.run() }
         link.schedulePeriodic()
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityStarted(a: Activity) { if (visible++ == 0) link.open() }
-            override fun onActivityStopped(a: Activity) { if (--visible == 0) { link.close(); voice.cancel(); if (store.unsent() > 0) link.kick() } }
+            override fun onActivityStarted(a: Activity) { if (visible++ == 0) { link.open(); handsFree.begin() } }
+            override fun onActivityStopped(a: Activity) { if (--visible == 0) { link.close(); if (handsFree.state.value.step != HandsFree.Step.ACTIVE) voice.cancel(); if (store.unsent() > 0) link.kick() } }
             override fun onActivityCreated(a: Activity, b: Bundle?) = Unit
             override fun onActivityResumed(a: Activity) = Unit
             override fun onActivityPaused(a: Activity) = Unit

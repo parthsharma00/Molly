@@ -13,3 +13,6 @@ interface Spotter : Closeable {
 
 /** Makes a [Spotter], or null when its files aren't in this build. */
 fun interface SpotterSource { fun open(phrases: List<Phrase>): Spotter? }
+
+/** The listener in this build. */
+fun spotters(app: MollyApp) = SpotterSource { null }

@@ -20,6 +20,7 @@ class CallsTest {
         override var announce = true
         override var answer = true
         override var quiet = false
+        override var sounding = true
         var allowed = true
         var works = true
         val names = mutableMapOf("0700 1" to "Sam")
@@ -244,6 +245,33 @@ class CallsTest {
         assertTrue(done.isEmpty()); assertTrue(ears.phrases.isEmpty())
         flow.ended(); flow.ringing("0700 1"); pass(60_000)  // nor is anything listened for after an announcement that failed
         assertTrue(done.isEmpty()); assertTrue(ears.phrases.isEmpty())
+    }
+
+    @Test fun ringtoneStopsBeforeAndroidSaysTheCallIsAnswered() {
+        for (what in listOf("decline", "answer")) {
+            phone.sounding = true; phone.state = CallState.RINGING
+            flow.ringing("0700 1"); hear(what); pass(CallFlow.CANCEL_WAIT - 1)
+            val before = said.size
+            phone.sounding = false; pass(500); phone.state = CallState.BUSY; pass(60_000)
+            assertTrue(what, done.isEmpty()); assertEquals(before, said.size)
+            flow.ended()
+        }
+    }
+
+    @Test fun noRingtoneNoDeclining() {
+        phone.sounding = false  // none chosen, or one that Android doesn't report
+        flow.ringing("0700 1"); hear("decline"); pass(60_000)
+        assertTrue(done.isEmpty())
+        assertEquals("I couldn't decline the call. Please use the phone's own buttons.", said.last())
+        assertFalse("Declining." in said)
+        flow.ended(); flow.ringing("0700 1"); hear("answer"); pass(CallFlow.CANCEL_WAIT)
+        assertEquals(listOf("accept"), done)
+    }
+
+    @Test fun ringtoneStopsButThePhoneKeepsRinging() {
+        flow.ringing("0700 1"); hear("decline"); pass(1_000); phone.sounding = false; pass(60_000)
+        assertTrue(done.isEmpty())
+        assertEquals("I couldn't decline the call. Please use the phone's own buttons.", said.last())
     }
 
     @Test fun noWordsIntoACallAnsweredByHand() {

@@ -110,7 +110,7 @@ class HandsFreeService : Service() {
         val (title, text) = when (state.step) {
             HandsFree.Step.OFF -> "Hands-free is starting" to ""
             HandsFree.Step.LISTENING -> "Listening for Hey Molly" to "Microphone: ${state.mic}. Nothing is recorded or sent."
-            HandsFree.Step.ACTIVE -> "Busy with your request" to ""
+            HandsFree.Step.ACTIVE -> "Busy for a moment" to ""
             else -> "Hands-free can't hear right now" to state.note
         }
         return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(title)
@@ -133,8 +133,9 @@ class HandsFreeService : Service() {
 class HandsFreeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        val hands = (context.applicationContext as MollyApp).handsFree
-        if (hands.enabled && !hands.on && !VoiceInteractionService.isActiveService(context, ComponentName(context, MollyInteractionService::class.java)))
+        val app = context.applicationContext as MollyApp
+        val hands = app.handsFree
+        if (hands.enabled && !hands.on && !app.onScreen && !VoiceInteractionService.isActiveService(context, ComponentName(context, MollyInteractionService::class.java)))
             hands.refused("Open Molly to start listening for Hey Molly again.")
     }
 }

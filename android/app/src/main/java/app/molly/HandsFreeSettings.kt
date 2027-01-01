@@ -47,7 +47,7 @@ fun HandsFreeSettings(app: MollyApp) {
     if (on) {
         Meter(when (state.step) {
             HandsFree.Step.LISTENING -> "Listening with: ${state.mic}"
-            HandsFree.Step.ACTIVE -> "Busy with your request"
+            HandsFree.Step.ACTIVE -> "Busy for a moment"
             HandsFree.Step.OFF -> "Starting"
             else -> "Can't hear right now"
         }, state)

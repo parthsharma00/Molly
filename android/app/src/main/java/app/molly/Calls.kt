@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.net.Uri
 import android.provider.ContactsContract
@@ -39,6 +40,8 @@ interface Phone {
     val answer: Boolean
     /** Molly is paused or silent, or can't be heard, or the phone is on silent, vibrate or Do Not Disturb. */
     val quiet: Boolean
+    /** The ringtone is sounding. It stops as soon as you answer, before Android says that the call is no longer ringing. */
+    val sounding: Boolean
     /** Looks in your contacts, then gives the name or null. */
     fun name(number: String, then: (String?) -> Unit)
     fun emergency(number: String): Boolean
@@ -127,7 +130,9 @@ class CallFlow(private val phone: Phone, private val ears: Ears, private val say
     /** Says what will happen, then leaves a moment to stop it. */
     private fun tell(accept: Boolean) {
         if (!still() || !phone.answer) return stop()
+        if (!accept && !phone.sounding) return failed(false)
         go(Phase.TELLING)
+        val rang = phone.sounding
         val at = step
         val started = ears.listenFor(listOf(Phrase("cancel", "Molly cancel")), CANCEL_SECONDS) { id ->
             if (at == step) { stop(); if (id == "cancel") say("Cancelled.") {} }  // null: hands-free was switched off, so you couldn't cancel
@@ -135,19 +140,25 @@ class CallFlow(private val phone: Phone, private val ears: Ears, private val say
         if (!started) return stop()
         var said = false
         say(if (accept) "Answering." else "Declining.") { all ->
-            if (at == step && !said) { if (all) { said = true; after(CANCEL_WAIT, mine { act(accept) }) } else stop() }
+            if (at == step && !said) { if (all) { said = true; after(CANCEL_WAIT, mine { act(accept, rang) }) } else stop() }
         }
         after(SPEECH_WAIT, mine { if (!said) stop() })  // still not said, so it isn't done
     }
 
-    private fun act(accept: Boolean) {
+    private fun act(accept: Boolean, rang: Boolean) {
         if (!ears.hears) return stop()  // "Molly cancel" couldn't have been heard
         ears.stopListeningFor()
-        if (!still() || !phone.answer) return stop()  // last, as declining would also end a call you had just answered yourself
+        // Last, as declining would also end a call you had just answered yourself, so that needs a ringtone that is sounding now.
+        if (!phone.answer || !still()) return stop()
+        if (!phone.sounding && !accept) return unsure()
+        if (!phone.sounding && rang) return stop()
         go(Phase.CHECKING)
         if (!(if (accept) phone.accept() else phone.decline())) return failed(accept)
         after(CHECK_WAIT, mine { if (phone.state == CallState.RINGING) failed(accept) else stop() })
     }
+
+    /** The ringtone went quiet, so you may have answered. Says something only if the phone turns out to be ringing still. */
+    private fun unsure() { go(Phase.CHECKING); after(CHECK_WAIT, mine { failed(false) }) }
 
     private fun failed(accept: Boolean) {
         stop()
@@ -229,6 +240,8 @@ class Calls(private val context: Context, private val store: Store, private val 
 
         override val quiet get() = on("stopped") || on("silent") || audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL ||
             notifications.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL
+
+        override val sounding get() = audio.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_NOTIFICATION_RINGTONE }
 
         override fun name(number: String, then: (String?) -> Unit) {
             scope.launch {  // off the main thread, as contacts can be slow

@@ -102,6 +102,7 @@ class HandsFree(private val around: Surroundings, private val mics: Microphones,
     fun begin(): String? {
         if (!enabled || loop?.isActive == true) return null
         if (!around.mayRecord) { refused(NO_PERMISSION); return NO_PERMISSION }
+        state.value = State()  // an earlier problem is over, and the notification shows this first
         return try { around.start(); null } catch (e: RuntimeException) {
             around.log("Hands-free can't start now", e)
             refused(REFUSED)

@@ -31,13 +31,14 @@ class HandsFreeTest {
         override val degrees: Int? = null
         @Volatile var refuses = false
         @Volatile var running = false
-        override fun start() { if (refuses) throw IllegalStateException("not now"); running = true; hands.running() }
+        @Volatile var stepAtStart: HandsFree.Step? = null
+        override fun start() { stepAtStart = hands.state.value.step; if (refuses) throw IllegalStateException("not now"); running = true; hands.running() }
         override fun stop() { running = false }
         override fun beep() { beeps++; openAtBeep = open.get() }
         @Volatile var beeps = 0
         @Volatile var openAtBeep = -1
         val requests = CopyOnWriteArrayList<Boolean>()
-        override fun takeRequest(locked: Boolean) { requests += locked; hearing = true }
+        override fun takeRequest(locked: Boolean) { hearing = true; requests += locked }
         @Volatile var dropped = 0
         override fun dropRequest() { dropped++; hearing = false }
         @Volatile override var nothingHeard = false
@@ -116,6 +117,7 @@ class HandsFreeTest {
         assertEquals(1, around.told.size)
         around.refuses = false
         assertNull(hands.begin()); listening()
+        assertEquals("the old problem isn't shown", HandsFree.Step.OFF, around.stepAtStart)
     }
 
     @Test fun permissionTakenAway() {
@@ -146,6 +148,7 @@ class HandsFreeTest {
     @Test fun countsAWakeWithNothingAfterIt() {
         on(); heardNow = "wake"
         until("a request") { around.requests.size == 1 }
+        Thread.sleep(50)  // as long as hearing takes at least
         around.nothingHeard = true; around.hearing = false
         until("counted") { hands.tally.value!!.empty == 1 }
     }

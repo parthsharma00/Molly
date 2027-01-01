@@ -4,7 +4,7 @@ Everything here is off until you turn it on. The mic button and the side button 
 
 **Not ready yet:** the part that recognises "Hey Molly" is not in the app. The switch says so and stays off. That also means answering calls by voice can't work yet. Saying who is calling, music commands, the microphone choice and the microphone test don't need it.
 
-None of this has been tried on a real phone or headset. See [Test results](#test-results).
+It has been tried on an emulator, but not on a real phone or headset. See [Test results](#test-results).
 
 ## Setup
 
@@ -16,7 +16,9 @@ None of this has been tried on a real phone or headset. See [Test results](#test
 4. In **Settings**, **Voice**, press **Choose the digital assistant app** and pick Molly. Without this, Molly can't open her panel from another app, and can't start listening again by herself after a restart.
 5. Say "Hey Molly", wait for the beep, then speak.
 
-To turn it off, press **Turn off** in the notification, or use the same switch in Settings.
+To turn it off, press **Turn off** in the notification, or use the same switch in Settings. If you don't see the button, open the notification with its small arrow.
+
+Your request needs the phone's offline speech pack. If it is missing, Android offers to download it.
 
 If the phone is locked, Molly closes the microphone. **Also while the phone is locked** changes that. Anyone near the phone could then ask her things and hear the answers. On a locked phone she answers by voice and opens nothing.
 
@@ -35,7 +37,9 @@ In **Settings**, **Incoming calls**:
 - **Say who is calling** works without Hey Molly.
 - **Answer or decline by voice** needs Hey Molly to be on. Say "Molly answer" or "Molly decline" while the phone rings. She says "Answering" or "Declining" and waits three seconds. Say "Molly cancel" or use the phone's own buttons to stop her.
 
-If Molly can't say "Answering" or "Declining" to the end, she does nothing and the phone keeps ringing. She also does nothing if hands-free goes off or another app takes the microphone during the three seconds, if the phone is on silent, vibrate or Do Not Disturb, if the media volume is at zero, or if you are already in a call.
+If Molly can't say "Answering" or "Declining" to the end, she does nothing and the phone keeps ringing. She only declines while the ringtone is sounding. With no ringtone, or one Android doesn't report, she says to use the phone's own buttons.
+
+She also does nothing if hands-free goes off or another app takes the microphone during the three seconds, if the phone is on silent, vibrate or Do Not Disturb, if the media volume is at zero, or if you are already in a call.
 
 ## Permissions
 
@@ -46,7 +50,7 @@ If Molly can't say "Answering" or "Declining" to the end, she does nothing and t
 | Foreground service, microphone type | To keep listening when Molly isn't on screen | Never, it is built in |
 | Change audio settings | To use a headset's microphone | Never, it is built in |
 | Phone | To notice that the phone is ringing, and to answer or decline | When you turn on a call option |
-| Call log | Android gives the caller's number only to apps with this. Molly doesn't read your past calls | When you turn on "Say who is calling". You can refuse |
+| Call log | Android gives the caller's number only to apps with this. Molly doesn't read your past calls | When you turn on "Say who is calling". You can refuse. Android gives it without asking to the digital assistant app, and takes it back if you pick another one |
 | Contacts | To turn the number into a name | When you turn on "Say who is calling". You can refuse |
 | Notification access | The only way Android lets an app see what is playing | You turn it on yourself in Android's settings |
 
@@ -62,7 +66,8 @@ Notification access is powerful. An app that has it can read and dismiss all not
 ## What it can't do
 
 - **It can't listen the low-power way.** Android keeps its hotword hardware for apps that come with the phone (the permission `MANAGE_HOTWORD_DETECTION`). So Molly keeps the microphone open, with a notification and Android's green dot. That uses battery.
-- **It may not come back after a restart or an update.** It can only start by itself if Molly is the digital assistant app. Otherwise a notification asks you to open her.
+- **It may not come back after a restart or an update.** It can only start by itself if Molly is the digital assistant app. Otherwise a notification asks you to open her. After a restart that can take a minute.
+- **Choosing another digital assistant app stops it.** Android closes Molly at that moment, without a message. Open her to start again.
 - **Samsung may stop it** to save battery. If that happens, set Molly to **Unrestricted** under App info, **Battery**. Android doesn't restart it by itself.
 - **A Bluetooth headset's microphone uses call mode.** Music on that headset stops or sounds like a phone call. The automatic choice therefore uses another microphone while music plays, and for ten seconds after.
 - **Your request may use a different microphone.** The choice in Settings is for hearing "Hey Molly". After it, the phone's speech service picks its own, which may be the phone's.
@@ -71,7 +76,7 @@ Notification access is powerful. An app that has it can read and dismiss all not
 - **She can be woken by mistake**, for example by a TV. Settings counts how often she woke and how often nobody spoke after.
 - **She can't tell voices apart.** Anyone near the phone can say "Hey Molly", "Molly answer" or "Molly decline".
 - **Songs:** what plays depends on your Spotify plan. Android doesn't let her open Spotify while she isn't on screen. If several apps play at once and none is Spotify, she changes nothing and says so.
-- **Calls:** Android has no way to decline only a ringing call. If you answer by hand in the same instant that Molly declines, the call could end. She checks right before, so the gap should be a few milliseconds, but it isn't zero.
+- **Calls:** Android has no way to decline only a ringing call. If you answer by hand in the same moment that Molly declines, the call could end. She checks the call and the ringtone right before. On the emulator, in six tries, that check could still pass for up to 0.07 seconds after the call was answered. It may be longer on a real phone. Don't reach for the answer button just as she is about to decline: say "Molly cancel" or answer early.
 - **Two SIMs:** if a second number rings at the same time, she leaves both alone.
 
 ## Checks for the real phone and headset
@@ -116,7 +121,41 @@ Write down what happened, not just yes or no.
 
 **Unit tests on the computer:** the rules for listening, calls and music commands pass with a pretend phone, microphone and phrase listener. This says nothing about sound, battery or Android itself.
 
-**EMULATOR RESULTS: TO FILL**
+**EMULATOR RESULTS** (2 January 2027, Android 16, API 36)
+
+The phrase listener was a stand-in: a test signal instead of a voice. So nothing here shows how well "Hey Molly" is heard. "Microphone open" and "closed" are what Android itself reported.
+
+| Check | Seen |
+| --- | --- |
+| Device tests | 36 of 36 pass |
+| Microphone test in Settings | Open for ten seconds, then closed |
+| Turn on, then go to the home screen | Open. Notification and green microphone sign shown |
+| Turn off in the notification | Closed, service gone |
+| Pause, then Resume | Closed, then open again. The notification says why |
+| "Hey Molly" signal on the home screen | Molly's panel opened |
+| Spoken request after it | **Not tested.** The offline speech pack isn't on the emulator, so Android offered the download. It was not downloaded |
+| Microphone permission removed while on | Android closed Molly. Microphone closed. On opening, she said she needs permission. Worked again once allowed |
+| Locked, option off | Closed. The signal did nothing |
+| Locked, option on | Open. The signal started a request and opened nothing |
+| How "locked" was tested | With a stand-in for "the phone is locked", because no PIN was set. A real locked phone is **not tested** |
+| Restart and update, Molly as digital assistant | Listening again by itself |
+| Restart and update, without that | Closed. Notification asks to open her, about 40 seconds after the restart. Listening again once opened |
+| Camera app filming | Notification says another app has the microphone. Hearing again afterwards |
+| Call from a contact, and from an unknown number | Name spoken, and "An unknown number" spoken |
+| "Molly answer", "Molly decline", "Molly cancel" | Answered, declined, and left ringing, each after the spoken warning |
+| Answered by hand during the announcement | Speech stopped, call went on |
+| Answered by hand in the 3 seconds after "Declining" | Call went on in nine of nine tries, the closest about 0.1 seconds before she would decline. In one more try, with an earlier build, the key probably came too late and the call was declined |
+| Second call during a call | Left alone |
+| Vibrate, Do Not Disturb, media volume at zero | Silent, left ringing |
+| Typing "stop" in the 3 seconds after "Answering" | Left ringing |
+| Without contacts or call log permission | "An unknown number" |
+| Without phone permission | Silent, left ringing |
+| Names and numbers in the log or Molly's database | None found |
+| Music without access | Play, pause and volume worked. Skip was asked for, and she said she couldn't see the result |
+| Music with access | Play, pause, next, previous, search and "what's playing" worked with a made-up player |
+| Two players at once | She changed nothing and said so |
+| "Play ... on Spotify" | "Spotify isn't installed". Spotify itself is **not tested** |
+| Bluetooth, two SIMs, hidden number, internet calls, battery | **Not tested** |
 
 **GALAXY A56 RESULTS: TO FILL**
 
